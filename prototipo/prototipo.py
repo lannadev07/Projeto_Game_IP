@@ -1,4 +1,3 @@
-
 import pygame
 import sys
 
@@ -24,11 +23,30 @@ MARROM = (130, 85, 45)
 AREIA = (230, 190, 120)
 LARANJA = (230, 130, 50)
 VERMELHO = (220, 60, 60)
+CINZA = (110, 110, 110)
 
 # Fontes
 FONTE = pygame.font.SysFont("Arial", 28)
-FONTE_TITULO = pygame.font.SysFont("Arial", 60, bold=True)
+FONTE_TITULO = pygame.font.SysFont("Arial", 48, bold=True)
+FONTE_BOTAO = pygame.font.SysFont("Arial", 36, bold=True)
 FONTE_HUD = pygame.font.SysFont("Arial", 22)
+FONTE_PEQUENA = pygame.font.SysFont("Arial", 18)
+
+# Imagens de fundo
+FUNDO_TELA_INICIAL = "prototipo/sprites/fundo_titulo.png"
+FUNDO_FASE1 = "prototipo/sprites/caatinga_fundo.png"
+
+try:
+    imagem_fundo_titulo = pygame.image.load(FUNDO_TELA_INICIAL).convert()
+    imagem_fundo_titulo = pygame.transform.smoothscale(imagem_fundo_titulo, (LARGURA, ALTURA))
+except (pygame.error, FileNotFoundError):
+    imagem_fundo_titulo = None
+
+try:
+    imagem_fundo_fase = pygame.image.load(FUNDO_FASE1).convert()
+    imagem_fundo_fase = pygame.transform.smoothscale(imagem_fundo_fase, (LARGURA, ALTURA))
+except (pygame.error, FileNotFoundError):
+    imagem_fundo_fase = None
 
 
 # CLASSE DO JOGADOR
@@ -44,25 +62,46 @@ class Player:
         self.gravidade = 0.7
 
         self.no_chao = False
+        self.coyote_timer = 0
 
-    def mover(self, teclas):
+    def mover(self, teclas, plataformas):
+
+        direcao_x = 0
 
         if teclas[pygame.K_LEFT] or teclas[pygame.K_a]:
-            self.rect.x -= self.velocidade_x
+            direcao_x -= self.velocidade_x
 
         if teclas[pygame.K_RIGHT] or teclas[pygame.K_d]:
-            self.rect.x += self.velocidade_x
+            direcao_x += self.velocidade_x
+
+        self.rect.x += direcao_x
+
+        for plataforma in plataformas:
+
+            if self.rect.colliderect(plataforma):
+
+                if direcao_x > 0:
+                    self.rect.right = plataforma.left
+
+                elif direcao_x < 0:
+                    self.rect.left = plataforma.right
 
     def pular(self):
 
-        if self.no_chao:
+        if self.no_chao or self.coyote_timer > 0:
             self.velocidade_y = self.forca_pulo
             self.no_chao = False
+            self.coyote_timer = 0
 
     def aplicar_gravidade(self, plataformas):
 
+        if self.no_chao:
+            self.coyote_timer = 6
+        elif self.coyote_timer > 0:
+            self.coyote_timer -= 1
+
         self.velocidade_y += self.gravidade
-        self.rect.y += self.velocidade_y
+        self.rect.y += round(self.velocidade_y)
 
         self.no_chao = False
 
@@ -70,7 +109,7 @@ class Player:
 
             if self.rect.colliderect(plataforma):
 
-                if self.velocidade_y > 0:
+                if self.velocidade_y >= 0:
                     self.rect.bottom = plataforma.top
                     self.velocidade_y = 0
                     self.no_chao = True
@@ -79,14 +118,14 @@ class Player:
                     self.rect.top = plataforma.bottom
                     self.velocidade_y = 0
 
-    # Faz o personagem voltar ao início
-    # quando cair em um vão
+    #Faz o personagem voltar ao início quando cair em um vão
     def voltar_inicio(self):
 
         self.rect.x = 80
         self.rect.y = 395
         self.velocidade_y = 0
         self.no_chao = False
+        self.coyote_timer = 0
 
     def desenhar(self, tela, camera):
 
@@ -96,7 +135,7 @@ class Player:
             (self.rect.x - camera, self.rect.y, self.rect.width, self.rect.height)
         )
 
-        # Cabeça do personagem
+        #Cabeça do personagem
         pygame.draw.circle(
             tela,
             (230, 190, 150),
@@ -105,7 +144,7 @@ class Player:
         )
 
 
-# CLASSE DOS COLETÁVEIS
+#CLASSE DOS COLETÁVEIS
 class Collectible:
 
     def __init__(self, x, y, tipo, cor, simbolo):
@@ -135,47 +174,51 @@ class Collectible:
             )
 
 
-# TELA INICIAL
+#TELA INICIAL
 def tela_inicial():
+
+    botao_iniciar = pygame.Rect(0, 0, 280, 70)
+    botao_iniciar.center = (LARGURA // 2, 455)
 
     while True:
 
-        TELA.fill((180, 130, 80))
+        mouse = pygame.mouse.get_pos()
 
-        #Céu
-        pygame.draw.rect(TELA, (240, 180, 110), (0, 0, LARGURA, 350))
+        #Fundo
+        if imagem_fundo_titulo:
+            TELA.blit(imagem_fundo_titulo, (0, 0))
+        else:
+            TELA.fill((180, 130, 80))
 
-        #Sol
-        pygame.draw.circle(TELA, AMARELO, (800, 100), 55)
 
-        #Chão
-        pygame.draw.rect(TELA, AREIA, (0, 350, LARGURA, 190))
+            #Chão
+            pygame.draw.rect(TELA, AREIA, (0, 350, LARGURA, 190))
 
-        #Cactos
-        pygame.draw.rect(TELA, VERDE, (150, 270, 25, 80))
-        pygame.draw.rect(TELA, VERDE, (130, 295, 20, 10))
-        pygame.draw.rect(TELA, VERDE, (175, 310, 20, 10))
+            #Cactos
+            pygame.draw.rect(TELA, VERDE, (150, 270, 25, 80))
+            pygame.draw.rect(TELA, VERDE, (130, 295, 20, 10))
+            pygame.draw.rect(TELA, VERDE, (175, 310, 20, 10))
 
-        # Título
-        titulo = FONTE_TITULO.render("ELNIGMA", True, PRETO)
+            #Título
+            titulo = FONTE_TITULO.render("ELNIGMA", True, BRANCO)
+            TELA.blit(titulo, titulo.get_rect(center=(LARGURA//2, 160)))
 
-        TELA.blit(
-            titulo,
-            (LARGURA // 2 - titulo.get_width() // 2, 100)
-        )
+        #Botão iniciar
+        if botao_iniciar.collidepoint(mouse):
+            cor_fundo = (90, 170, 60)
+            cor_borda = AMARELO
+        else:
+            cor_fundo = (55, 120, 45)
+            cor_borda = (150, 230, 90)
 
-        # Botão iniciar
-        botao = pygame.Rect(370, 300, 220, 65)
+        pygame.draw.rect(TELA, cor_fundo, botao_iniciar, border_radius= 14)
+        pygame.draw.rect(TELA, cor_borda, botao_iniciar, width=4, border_radius= 14)
 
-        pygame.draw.rect(TELA, VERDE, botao, border_radius=12)
+        texto = FONTE_BOTAO.render("INICIAR", True, BRANCO)
+        TELA.blit(texto, texto.get_rect(center=botao_iniciar.center))
 
-        texto = FONTE.render("INICIAR", True, BRANCO)
-
-        TELA.blit(
-            texto,
-            (botao.centerx - texto.get_width() // 2,
-             botao.centery - texto.get_height() // 2)
-        )
+        dica = FONTE_PEQUENA.render("ou pressione ENTER", True, BRANCO)
+        TELA.blit(dica, dica.get_rect(center=(LARGURA //2, 505)))
 
         for evento in pygame.event.get():
 
@@ -183,9 +226,9 @@ def tela_inicial():
                 pygame.quit()
                 sys.exit()
 
-            if evento.type == pygame.MOUSEBUTTONDOWN:
+            if evento.type == pygame.MOUSEBUTTONDOWN and evento.button == 1:
 
-                if botao.collidepoint(evento.pos):
+                if botao_iniciar.collidepoint(evento.pos):
                     return
 
             if evento.type == pygame.KEYDOWN:
@@ -197,15 +240,15 @@ def tela_inicial():
         RELOGIO.tick(FPS)
 
 
-# PRIMEIRA FASE
+#PRIMEIRA FASE
 def primeira_fase():
 
     jogador = Player()
 
     camera = 0
 
-    # Plataformas do cenário
-    # Alguns espaços ficam sem plataformas
+    #Plataformas do cenário
+    #Alguns espaços ficam sem plataformas
     plataformas = [
 
         pygame.Rect(0, 450, 400, 90),
@@ -220,18 +263,18 @@ def primeira_fase():
 
     ]
 
-    # Itens disponíveis
+    #Itens disponíveis
     coletaveis = [
 
         Collectible(220, 410, "agua", AZUL, "a"),
 
-        Collectible(600, 410, "comida", AMARELO, "c"),
+        Collectible(600, 410, "comida", AMARELO,"c"),
 
         Collectible(1000, 410, "kit", VERMELHO, "+")
 
     ]
 
-    # Contadores
+    #Contadores
     inventario = {
         "agua": 0,
         "comida": 0,
@@ -253,7 +296,7 @@ def primeira_fase():
 
             if evento.type == pygame.KEYDOWN:
 
-                if evento.key == pygame.K_SPACE or evento.key == pygame.K_UP:
+                if evento.key == pygame.K_SPACE or evento.key == pygame.K_UP or evento.key == pygame.K_w:
                     jogador.pular()
 
                 # Coletar itens
@@ -271,46 +314,40 @@ def primeira_fase():
 
                                 inventario[item.tipo] += 1
 
-        # Movimentação
+        #Movimentação
         teclas = pygame.key.get_pressed()
 
-        jogador.mover(teclas)
+        jogador.mover(teclas, plataformas)
 
         jogador.aplicar_gravidade(plataformas)
 
-        # Impede o jogador de sair pela esquerda
+        #Impede o jogador de sair pela esquerda
         if jogador.rect.left < 0:
             jogador.rect.left = 0
 
-        # MECÂNICA DE QUEDA:
-        # Se o personagem cair para fora da tela,
-        # ele volta ao início da fase.
+        #MECÂNICA DE QUEDA:
+        #Se o personagem cair para fora da tela,
+        #ele volta ao início da fase.
         if jogador.rect.top > ALTURA:
 
             jogador.voltar_inicio()
 
-        # Câmera acompanha o jogador
+        #Câmera acompanha o jogador
         camera = jogador.rect.centerx - LARGURA // 2
 
         if camera < 0:
             camera = 0
 
-        # Desenho do cenário
-        TELA.fill((240, 190, 120))
+        #Desenho do cenário
+        if imagem_fundo_fase:
 
-        # Sol
-        pygame.draw.circle(TELA, AMARELO, (800 - camera // 4, 90), 45)
+            offset_x = -(camera // 3) % LARGURA
+            TELA.blit(imagem_fundo_fase, (offset_x - LARGURA, 0))
+            TELA.blit(imagem_fundo_fase, (offset_x, 0))
 
-        # Montanhas
-        pygame.draw.polygon(
-            TELA,
-            (190, 120, 80),
-            [
-                (100 - camera // 3, 350),
-                (300 - camera // 3, 170),
-                (500 - camera // 3, 350)
-            ]
-        )
+        else:
+            TELA.fill((240, 190, 120))
+
 
         # Chão e plataformas
         for plataforma in plataformas:
@@ -358,14 +395,14 @@ def primeira_fase():
                 (x - camera + 20, 405, 15, 10)
             )
 
-        # Coletáveis
+        #Coletáveis
         for item in coletaveis:
             item.desenhar(TELA, camera)
 
-        # Jogador
+        #Jogador
         jogador.desenhar(TELA, camera)
 
-        # HUD
+        #HUD
         pygame.draw.rect(TELA, PRETO, (10, 10, 300, 105), border_radius=8)
 
         texto_agua = FONTE_HUD.render(
@@ -390,7 +427,7 @@ def primeira_fase():
         TELA.blit(texto_comida, (25, 48))
         TELA.blit(texto_kit, (25, 76))
 
-        # Instruções
+        #Instruções
         instrucoes = FONTE_HUD.render(
             "A/D ou setas: mover | ESPAÇO: pular | E: coletar",
             True,
@@ -402,7 +439,7 @@ def primeira_fase():
         pygame.display.flip()
 
 
-# PROGRAMA PRINCIPAL
+#PROGRAMA PRINCIPAL
 def main():
 
     tela_inicial()
