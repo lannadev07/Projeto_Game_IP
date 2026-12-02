@@ -8,7 +8,7 @@ pygame.init()
 LARGURA = 960
 ALTURA = 540
 TELA = pygame.display.set_mode((LARGURA, ALTURA))
-pygame.display.set_caption("Eleninho")
+pygame.display.set_caption("ElNigma")
 
 RELOGIO = pygame.time.Clock()
 FPS = 60
@@ -20,7 +20,6 @@ AZUL = (60, 120, 220)
 VERDE = (50, 180, 80)
 AMARELO = (255, 220, 70)
 MARROM = (130, 85, 45)
-AREIA = (230, 190, 120)
 LARANJA = (230, 130, 50)
 VERMELHO = (220, 60, 60)
 CINZA = (110, 110, 110)
@@ -35,25 +34,33 @@ FONTE_PEQUENA = pygame.font.SysFont("Arial", 18)
 # Imagens de fundo
 FUNDO_TELA_INICIAL = "prototipo/sprites/fundo_titulo.png"
 FUNDO_FASE1 = "prototipo/sprites/caatinga_fundo.png"
+CHAO_FASE1 = "prototipo/sprites/chao_fase_1.png"
+
 
 try:
-    imagem_fundo_titulo = pygame.image.load(FUNDO_TELA_INICIAL).convert()
-    imagem_fundo_titulo = pygame.transform.smoothscale(imagem_fundo_titulo, (LARGURA, ALTURA))
+    imagem_fundo_tela_inicial = pygame.image.load(FUNDO_TELA_INICIAL).convert()
+    imagem_fundo_tela_inicial = pygame.transform.smoothscale(imagem_fundo_tela_inicial, (LARGURA, ALTURA))
 except (pygame.error, FileNotFoundError):
-    imagem_fundo_titulo = None
+    imagem_fundo_tela_inicial = None
 
 try:
-    imagem_fundo_fase = pygame.image.load(FUNDO_FASE1).convert()
-    imagem_fundo_fase = pygame.transform.smoothscale(imagem_fundo_fase, (LARGURA, ALTURA))
+    imagem_fundo_fase1 = pygame.image.load(FUNDO_FASE1).convert()
+    imagem_fundo_fase1 = pygame.transform.smoothscale(imagem_fundo_fase1, (LARGURA, ALTURA))
 except (pygame.error, FileNotFoundError):
-    imagem_fundo_fase = None
+    imagem_fundo_fase1 = None
+
+imagem_chao_fase1 = pygame.image.load(CHAO_FASE1).convert_alpha()
+
+# Recorta a parte transparente do PNG do chão (só fica a parte visível)
+area_visivel_chao = imagem_chao_fase1.get_bounding_rect(min_alpha=128)
+imagem_chao_fase1 = imagem_chao_fase1.subsurface(area_visivel_chao).copy()
 
 
-# CLASSE DO JOGADOR
+#CLASSE DO JOGADOR
 class Player:
 
     def __init__(self):
-        self.rect = pygame.Rect(80, 395, 35, 55)
+        self.rect = pygame.Rect(80, 445, 35, 55)
 
         self.velocidade_x = 5
         self.velocidade_y = 0
@@ -122,7 +129,7 @@ class Player:
     def voltar_inicio(self):
 
         self.rect.x = 80
-        self.rect.y = 395
+        self.rect.y = 445
         self.velocidade_y = 0
         self.no_chao = False
         self.coyote_timer = 0
@@ -185,14 +192,10 @@ def tela_inicial():
         mouse = pygame.mouse.get_pos()
 
         #Fundo
-        if imagem_fundo_titulo:
-            TELA.blit(imagem_fundo_titulo, (0, 0))
+        if imagem_fundo_tela_inicial:
+            TELA.blit(imagem_fundo_tela_inicial, (0, 0))
         else:
             TELA.fill((180, 130, 80))
-
-
-            #Chão
-            pygame.draw.rect(TELA, AREIA, (0, 350, LARGURA, 190))
 
             #Cactos
             pygame.draw.rect(TELA, VERDE, (150, 270, 25, 80))
@@ -247,30 +250,42 @@ def primeira_fase():
 
     camera = 0
 
+    #Tamanho de um "pedaço" da fase (depois dele, tudo se repete)
+    PERIODO = 2080
+
     #Plataformas do cenário
     #Alguns espaços ficam sem plataformas
-    plataformas = [
+    plataformas_base = [
 
-        pygame.Rect(0, 450, 400, 90),
+        pygame.Rect(0, 500, 400, 90),
 
-        pygame.Rect(480, 450, 300, 90),
+        pygame.Rect(480, 500, 300, 90),
 
-        pygame.Rect(850, 450, 350, 90),
+        pygame.Rect(850, 500, 350, 90),
 
-        pygame.Rect(1270, 450, 350, 90),
+        pygame.Rect(1270, 500, 350, 90),
 
-        pygame.Rect(1700, 450, 300, 90)
+        pygame.Rect(1700, 500, 300, 90)
 
     ]
+
+    # Prepara as imagens do chão ajustadas ao tamanho de cada bloco
+    imagens_chao = []
+    for plataforma in plataformas_base:
+        img_ajustada = pygame.transform.smoothscale(
+            imagem_chao_fase1,
+            (plataforma.width, plataforma.height)
+        )
+        imagens_chao.append(img_ajustada)
 
     #Itens disponíveis
     coletaveis = [
 
-        Collectible(220, 410, "agua", AZUL, "a"),
+        Collectible(220, 460, "agua", AZUL, "a"),
 
-        Collectible(600, 410, "comida", AMARELO,"c"),
+        Collectible(600, 460, "comida", AMARELO,"c"),
 
-        Collectible(1000, 410, "kit", VERMELHO, "+")
+        Collectible(1000, 460, "kit", VERMELHO, "+")
 
     ]
 
@@ -314,6 +329,17 @@ def primeira_fase():
 
                                 inventario[item.tipo] += 1
 
+        #LOOPING:
+        #Descobre em qual "pedaço" da fase o jogador está
+        #e cria as plataformas do anterior, do atual e do próximo
+        volta = jogador.rect.centerx // PERIODO
+        voltas_visiveis = [volta - 1, volta, volta + 1]
+
+        plataformas = []
+        for k in voltas_visiveis:
+            for plataforma in plataformas_base:
+                plataformas.append(plataforma.move(k * PERIODO, 0))
+
         #Movimentação
         teclas = pygame.key.get_pressed()
 
@@ -339,61 +365,46 @@ def primeira_fase():
             camera = 0
 
         #Desenho do cenário
-        if imagem_fundo_fase:
+        if imagem_fundo_fase1:
 
             offset_x = -(camera // 3) % LARGURA
-            TELA.blit(imagem_fundo_fase, (offset_x - LARGURA, 0))
-            TELA.blit(imagem_fundo_fase, (offset_x, 0))
+            TELA.blit(imagem_fundo_fase1, (offset_x - LARGURA, 0))
+            TELA.blit(imagem_fundo_fase1, (offset_x, 0))
 
         else:
             TELA.fill((240, 190, 120))
 
-
-        # Chão e plataformas
-        for plataforma in plataformas:
-
-            pygame.draw.rect(
-                TELA,
-                MARROM,
-                (
-                    plataforma.x - camera,
-                    plataforma.y,
-                    plataforma.width,
-                    plataforma.height
+        # Desenho do chão em PNG (repetido a cada volta)
+        for k in voltas_visiveis:
+            for i, plataforma in enumerate(plataformas_base):
+                TELA.blit(
+                    imagens_chao[i],
+                    (plataforma.x + k * PERIODO - camera, plataforma.y - 25)
                 )
-            )
 
-            pygame.draw.rect(
-                TELA,
-                AREIA,
-                (
-                    plataforma.x - camera,
-                    plataforma.y,
-                    plataforma.width,
-                    12
+        # Cactos decorativos (repetidos a cada volta)
+        for k in voltas_visiveis:
+            for x_base in [300, 700, 1100, 1500, 1850]:
+
+                x = x_base + k * PERIODO
+
+                pygame.draw.rect(
+                    TELA,
+                    VERDE,
+                    (x - camera, 420, 20, 80)
                 )
-            )
 
-        # Cactos decorativos
-        for x in [300, 700, 1100, 1500, 1850]:
+                pygame.draw.rect(
+                    TELA,
+                    VERDE,
+                    (x - camera - 15, 440, 15, 10)
+                )
 
-            pygame.draw.rect(
-                TELA,
-                VERDE,
-                (x - camera, 370, 20, 80)
-            )
-
-            pygame.draw.rect(
-                TELA,
-                VERDE,
-                (x - camera - 15, 390, 15, 10)
-            )
-
-            pygame.draw.rect(
-                TELA,
-                VERDE,
-                (x - camera + 20, 405, 15, 10)
-            )
+                pygame.draw.rect(
+                    TELA,
+                    VERDE,
+                    (x - camera + 20, 455, 15, 10)
+                )
 
         #Coletáveis
         for item in coletaveis:
@@ -437,7 +448,6 @@ def primeira_fase():
         TELA.blit(instrucoes, (320, 15))
 
         pygame.display.flip()
-
 
 #PROGRAMA PRINCIPAL
 def main():
