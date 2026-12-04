@@ -37,6 +37,7 @@ FUNDO_FASE1 = "prototipo/sprites/caatinga_fundo.png"
 CHAO_FASE1 = "prototipo/sprites/chao_fase_1.png"
 
 
+
 try:
     imagem_fundo_tela_inicial = pygame.image.load(FUNDO_TELA_INICIAL).convert()
     imagem_fundo_tela_inicial = pygame.transform.smoothscale(imagem_fundo_tela_inicial, (LARGURA, ALTURA))
@@ -54,6 +55,10 @@ imagem_chao_fase1 = pygame.image.load(CHAO_FASE1).convert_alpha()
 # Recorta a parte transparente do PNG do chão (só fica a parte visível)
 area_visivel_chao = imagem_chao_fase1.get_bounding_rect(min_alpha=128)
 imagem_chao_fase1 = imagem_chao_fase1.subsurface(area_visivel_chao).copy()
+
+imagem_cacto = pygame.image.load("prototipo/sprites/cacto_01.png").convert_alpha()
+
+imagem_cacto = pygame.transform.scale(imagem_cacto, (60, 90))
 
 
 #CLASSE DO JOGADOR
@@ -198,9 +203,9 @@ def tela_inicial():
             TELA.fill((180, 130, 80))
 
             #Cactos
-            pygame.draw.rect(TELA, VERDE, (150, 270, 25, 80))
-            pygame.draw.rect(TELA, VERDE, (130, 295, 20, 10))
-            pygame.draw.rect(TELA, VERDE, (175, 310, 20, 10))
+            TELA.blit(imagem_cacto, (150, 270))
+            TELA.blit(imagem_cacto, (130, 295))
+            TELA.blit(imagem_cacto, (175, 310))
 
             #Título
             titulo = FONTE_TITULO.render("ELNIGMA", True, BRANCO)
@@ -388,22 +393,9 @@ def primeira_fase():
 
                 x = x_base + k * PERIODO
 
-                pygame.draw.rect(
-                    TELA,
-                    VERDE,
-                    (x - camera, 420, 20, 80)
-                )
-
-                pygame.draw.rect(
-                    TELA,
-                    VERDE,
-                    (x - camera - 15, 440, 15, 10)
-                )
-
-                pygame.draw.rect(
-                    TELA,
-                    VERDE,
-                    (x - camera + 20, 455, 15, 10)
+                TELA.blit(
+                    imagem_cacto,
+                    (x - camera - 30, 410)
                 )
 
         #Coletáveis
