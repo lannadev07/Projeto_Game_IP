@@ -5,10 +5,6 @@ agua.py - PARTE 2: mecânica central de água.
   Agua   -> nível da água, ligado à intensidade da chuva
   Status -> oxigênio e vida
   desenhar_hud -> barras de Oxigênio e Vida
-
-Tudo que é desenho provisório está marcado com "ARTE:" e fica em funções
-separadas, para trocar pelas artes oficiais sem mexer na lógica.
-Todos os números de ajuste (balanceamento) estão no começo deste arquivo.
 """
 import math
 import random
