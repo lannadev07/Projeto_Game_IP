@@ -4,10 +4,14 @@ import pygame
 
 from codigo.coletaveis import tiposColetaveis
 from codigo.configuracoes import alturaTela, controles, iniciarTelaCheia, larguraTela, quadrosPorSegundo
-from codigo.fase import FaseAmazonia
+from codigo.fase import FaseAmazonia, FaseCaatinga
 from codigo.inventario import Inventario
 from codigo.jogador import Jogador
 from codigo.painel import Painel
+from codigo.tela_inicial import TelaInicial
+
+# ordem das fases
+ordemFases = (FaseCaatinga, FaseAmazonia)
 
 
 def _usarResolucaoReal():
@@ -24,9 +28,10 @@ class Jogo:
     def __init__(self):
         _usarResolucaoReal()
         pygame.init()
-        pygame.display.set_caption("Eleninho - Amazônia")
+        pygame.display.set_caption("ElNigma")
         self.relogio = pygame.time.Clock()
         self.rodando = True
+        self.estado = "menu"        # "menu" ou "jogando"
 
         # jogo roda em 960x540, aqui calcula o quanto ampliar
         # (se sobrar espaço fica com borda preta)
@@ -37,10 +42,23 @@ class Jogo:
         self._criarJanela()
 
         self.inventario = Inventario()
-        self.fase = FaseAmazonia()
-        self.jogador = Jogador(*self.fase.pontoInicial, self.inventario)
+        self.telaInicial = TelaInicial()
         self.painel = Painel(self.inventario, tiposColetaveis)
+        self.jogador = Jogador(0, 0, self.inventario)
         self.jogador.definirEscalaDesenho(self.escala)
+        self.indiceFase = 0
+        self.fase = None
+
+    # fases
+    def _iniciarFase(self, indice):
+        self.indiceFase = indice
+        self.fase = ordemFases[indice]()
+        self.jogador.renascer(*self.fase.pontoInicial)
+        self.estado = "jogando"
+        self._atualizarMouse()
+
+    def _proximaFase(self):
+        self._iniciarFase((self.indiceFase + 1) % len(ordemFases))
 
     # janela
     def _criarJanela(self):
@@ -49,8 +67,12 @@ class Jogo:
             self.tela = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
         else:
             self.tela = pygame.display.set_mode((larguraTela, alturaTela), pygame.RESIZABLE)
-        pygame.mouse.set_visible(not self.telaCheia)
+        self._atualizarMouse()
         self._atualizarAreaVisivel()
+
+    def _atualizarMouse(self):
+        # no menu o mouse aparece sempre (tem botão)
+        pygame.mouse.set_visible(self.estado == "menu" or not self.telaCheia)
 
     def _atualizarAreaVisivel(self):
         larguraJanela, alturaJanela = self.tela.get_size()
@@ -87,17 +109,35 @@ class Jogo:
                     self.rodando = False
                 elif evento.key in controles["telaCheia"]:
                     self.alternarTelaCheia()
-                elif evento.key in controles["pular"]:
-                    self.jogador.pular()
+                elif self.estado == "jogando":
+                    if evento.key in controles["pular"]:
+                        self.jogador.pular()
+                    elif evento.key in controles["proximaFase"]:
+                        self._proximaFase()
+
+            if self.estado == "menu" and self.telaInicial.tratarEvento(evento, self.escala, self.deslocamento):
+                self._iniciarFase(0)
 
     def _atualizar(self):
+        if self.estado != "jogando":
+            return
         self.jogador.lerTeclas(pygame.key.get_pressed())
         self.fase.atualizar(self.jogador)
+        if self.fase.concluida(self.jogador):
+            self._proximaFase()
 
     def _desenhar(self):
         self.tela.fill((0, 0, 0))
-        # desenha direto no tamanho final pra nao ficar borrado
-        self.fase.desenhar(self.tela, self.escala, self.deslocamento)
-        self.jogador.desenhar(self.tela, self.escala, self.deslocamento)
-        self.painel.desenhar(self.tela, self.escala, self.deslocamento)
+        # tudo é cortado na área visível, senão o cenário vaza pras bordas pretas
+        self.tela.set_clip(pygame.Rect(self.deslocamento, self.tamanhoVisivel))
+        if self.estado == "menu":
+            self.telaInicial.desenhar(self.tela, self.escala, self.deslocamento)
+        else:
+            # o jogador é desenhado em coordenadas do mundo, então desconta a câmera
+            deslocamentoMundo = (self.deslocamento[0] - self.fase.camera * self.escala, self.deslocamento[1])
+            # desenha direto no tamanho final pra nao ficar borrado
+            self.fase.desenhar(self.tela, self.escala, self.deslocamento)
+            self.jogador.desenhar(self.tela, self.escala, deslocamentoMundo)
+            self.painel.desenhar(self.tela, self.escala, self.deslocamento)
+        self.tela.set_clip(None)
         pygame.display.flip()
