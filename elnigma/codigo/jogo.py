@@ -31,6 +31,7 @@ class Jogo:
         pygame.display.set_caption("ElNigma")
         self.relogio = pygame.time.Clock()
         self.rodando = True
+        self.morto = False
         self.estado = "menu"        # "menu" ou "jogando"
 
         # jogo roda em 960x540, aqui calcula o quanto ampliar
