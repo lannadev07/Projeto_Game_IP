@@ -69,6 +69,8 @@ class Painel:
         superficie.blit(sombraTitulo, ponto(25, 21))
         superficie.blit(titulo, ponto(24, 20))
 
+        alturaLinha = 32
+        
         for indice, tipo in enumerate(self.tiposColetaveis):
             y = 50 + indice * alturaLinha
             pygame.draw.circle(superficie, tipo.cor, ponto(30, y + 8), round(8 * escala))
