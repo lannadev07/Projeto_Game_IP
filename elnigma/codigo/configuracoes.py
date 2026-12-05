@@ -17,10 +17,10 @@ velocidadePulo = -12
 tamanhoJogadorEmPe = (30, 68)
 tamanhoJogadorAgachado = (30, 60)
 
-# sprites sao 512x512, o pé fica em y=476 e o centro em x=258
-escalaSprite = 0.2
-tamanhoSprite = 512
-ancoraSprite = (258, 476)
+# sprites recortados de personagem.png em grade 64x64 (pé em y=60, centro em x=32)
+escalaSprite = 1.5
+tamanhoSprite = 64
+ancoraSprite = (32, 60)
 
 # teclas (se quiser mudar alguma é só mexer aqui)
 controles = {

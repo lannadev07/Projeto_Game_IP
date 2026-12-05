@@ -104,6 +104,9 @@ class Jogo:
                 if not self.telaCheia:
                     self.tela = pygame.display.get_surface()
                     self._atualizarAreaVisivel()
+            elif evento.type == pygame.MOUSEBUTTONDOWN and evento.button == 1:
+                if self.morto and self._rectBotaoTentarNovamente().collidepoint(evento.pos):
+                    self._reiniciarFase()
             elif evento.type == pygame.KEYDOWN:
                 if evento.key in controles["sair"]:
                     self.rodando = False

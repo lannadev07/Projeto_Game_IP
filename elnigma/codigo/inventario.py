@@ -1,11 +1,11 @@
 class Inventario:
-    """conta quantos itens de cada tipo foram pegos"""
+    """Guarda a quantidade de cada coletável pego pelo jogador."""
 
     def __init__(self):
-        self._contagens = {}
+        self.itens = {}
 
     def adicionar(self, tipo, quantidade=1):
-        self._contagens[tipo] = self._contagens.get(tipo, 0) + quantidade
+        self.itens[tipo] = self.itens.get(tipo, 0) + quantidade
 
     def contar(self, tipo):
-        return self._contagens.get(tipo, 0)
+        return self.itens.get(tipo, 0)
