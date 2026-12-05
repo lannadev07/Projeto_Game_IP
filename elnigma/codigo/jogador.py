@@ -19,6 +19,13 @@ class Jogador(pygame.sprite.Sprite):
 
         self.direcao = 1           # 1 direita / -1 esquerda
         self.viradaDe = 1          # lado de onde ele tava virando
+        self._fatorVirada = 1.0    # interpolação fluida entre -1 e +1 ao virar
+        self.vidaMax = 100.0
+        self.vida = 100.0
+        self.energiaMax = 100.0
+        self.energia = 100.0
+        self.fadiga = False
+        self.invulneravelTempo = 0.0
         self.agachado = False
         self.correndo = False
         self.olhandoCima = False
@@ -47,9 +54,7 @@ class Jogador(pygame.sprite.Sprite):
             sentido += 1
 
         if sentido and sentido != self.direcao:
-            if self.noChao and not self.agachado:
-                self.viradaDe = self.direcao
-                self.animador.tocar("virando", reiniciar=True)
+            self.viradaDe = self.direcao
             self.direcao = sentido
 
         if self.agachado:
@@ -68,7 +73,15 @@ class Jogador(pygame.sprite.Sprite):
         self.velocidadeY = velocidadePulo
         self.noChao = False
         self.pulou = True
+        self.energia = max(0.0, self.energia - 3.5)
         self.animador.tocar("pulando", reiniciar=True, inicio=1)
+
+    def sofrerDano(self, quantidade):
+        if self.invulneravelTempo > 0:
+            return False
+        self.vida = max(0.0, self.vida - quantidade)
+        self.invulneravelTempo = 0.9
+        return True
 
     def renascer(self, x, y):
         self._definirAgachado(False, forcar=True)
@@ -77,6 +90,10 @@ class Jogador(pygame.sprite.Sprite):
         self.velocidadeX = 0
         self.velocidadeY = 0
         self.pulou = False
+        self.vida = self.vidaMax
+        self.energia = self.energiaMax
+        self.fadiga = False
+        self.invulneravelTempo = 0.0
         self.animador.tocar("parado", reiniciar=True)
 
     # agachar
@@ -102,13 +119,35 @@ class Jogador(pygame.sprite.Sprite):
         xAnterior = self.rect.x
         self._moverHorizontal(plataformas, larguraFase)
         self._moverVertical(plataformas)
+        self._atualizarStatus(1.0 / quadrosPorSegundo)
         self._atualizarAnimacao(estavaNoChao, velocidadeQueda)
+        # interpola suavemente a virada horizontal sem trocar bruscamente de sprite
+        self._fatorVirada += (self.direcao - self._fatorVirada) * 0.45
+        if abs(self.direcao - self._fatorVirada) < 0.02:
+            self._fatorVirada = float(self.direcao)
         animacaoAtual = self.animador.atual
         if animacaoAtual in passadaPx:
             distancia = abs(self.rect.x - xAnterior)
             self.animador.avancar(distancia / (passadaPx[animacaoAtual] * escalaSprite))
         else:
             self.animador.atualizar(1000 / quadrosPorSegundo)
+
+    def _atualizarStatus(self, dt):
+        if self.invulneravelTempo > 0:
+            self.invulneravelTempo = max(0.0, self.invulneravelTempo - dt)
+
+        emMovimento = abs(self.velocidadeX) > 0.1
+        if emMovimento:
+            taxa = 7.5 if self.correndo else 3.8
+            self.energia = max(0.0, self.energia - taxa * dt)
+            if self.energia <= 0.0:
+                self.fadiga = True
+            if self.fadiga:
+                self.vida = max(0.0, self.vida - 7.0 * dt)
+        elif self.noChao:
+            self.energia = min(self.energiaMax, self.energia + 12.0 * dt)
+            if self.fadiga and self.energia >= 15.0:
+                self.fadiga = False
 
     def _moverHorizontal(self, plataformas, larguraFase):
         self.posicao.x += self.velocidadeX
@@ -121,10 +160,10 @@ class Jogador(pygame.sprite.Sprite):
                     self.rect.left = plataforma.right
                 self.posicao.x = self.rect.x
 
-        # nao deixa sair da tela
+        # limita apenas o início esquerdo do level (sem parede invisível à direita se larguraFase for None)
         if self.rect.left < 0:
             self.rect.left = 0
-        if self.rect.right > larguraFase:
+        if larguraFase is not None and self.rect.right > larguraFase:
             self.rect.right = larguraFase
         self.posicao.x = self.rect.x
 
@@ -181,9 +220,10 @@ class Jogador(pygame.sprite.Sprite):
             alvo = "correndo" if self.correndo else "andando"
             if animador.atual in passadaPx and animador.atual != alvo:
                 # troca andar/correr sem resetar o passo
-                proporcao = animador.indice / 8 if animador.atual == "andando" else animador.indice / 6
+                totalAtual = len(animador._originais[animador.atual])
+                totalAlvo = len(animador._originais[alvo])
+                proporcao = animador.indice / max(1, totalAtual)
                 animador.tocar(alvo)
-                totalAlvo = 8 if alvo == "andando" else 6
                 animador.indice = int(proporcao * totalAlvo) % totalAlvo
             else:
                 animador.tocar(alvo)
@@ -199,14 +239,18 @@ class Jogador(pygame.sprite.Sprite):
         """redimensiona os sprites pro tamanho da tela"""
         self.animador.definirEscala(escalaSprite * escala)
 
-    def desenhar(self, superficie, escala=1.0, deslocamento=(0, 0)):
-        if self.animador.atual == "virando":
-            espelhar = self.viradaDe == -1
-        else:
-            espelhar = self.direcao == -1
+    def desenhar(self, superficie, escala=1.0, deslocamento=(0, 0), cameraX=0.0):
+        if self.invulneravelTempo > 0 and int(self.invulneravelTempo * 14) % 2 == 1:
+            return
+        espelhar = self._fatorVirada < 0
         imagem = self.animador.imagem(espelhar)
+        larguraAtual = imagem.get_width()
+        escalaX = abs(self._fatorVirada)
+        if escalaX < 0.98:
+            novaLargura = max(2, round(larguraAtual * escalaX))
+            imagem = pygame.transform.scale(imagem, (novaLargura, imagem.get_height()))
         escalaFinal = escalaSprite * escala
         ancoraX = tamanhoSprite - ancoraSprite[0] if espelhar else ancoraSprite[0]
-        x = deslocamento[0] + self.rect.centerx * escala - ancoraX * escalaFinal
+        x = deslocamento[0] + (self.rect.centerx - cameraX) * escala - (ancoraX * escalaFinal * escalaX)
         y = deslocamento[1] + self.rect.bottom * escala - ancoraSprite[1] * escalaFinal
         superficie.blit(imagem, (round(x), round(y)))
