@@ -4,7 +4,7 @@ import random
 import pygame
 
 # Pasta raiz do projeto (um nível acima de src/)
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 PASTA_IMAGENS = os.path.join(BASE_DIR, "assets", "images")
 PASTA_SONS = os.path.join(BASE_DIR, "assets", "sounds")
 
@@ -26,7 +26,7 @@ class Particula(pygame.sprite.Sprite):
         self.duracao = random.uniform(0.35, 0.6)
         self.tempo = 0
         self.raio = random.randint(2, 4)
-        self.image = pygame.Surface((self.raio * 2, self.raio * 2), pygame.SRCALPHA)
+        self.image = pygame.Surface((self.raio * 2, self.raio * 2), pygame.SRCALPHA)        
         self.rect = self.image.get_rect(center=self.pos)
 
     def update(self, dt=1 / 60):
@@ -100,6 +100,7 @@ class Coletavel(pygame.sprite.Sprite):
 
         self.imagem_base = self._carregar_imagem(tamanho)
         self.image = self.imagem_base
+        self.imagem = self.imagem_base   # o painel dos colegas lê .imagem
         self.rect = self.image.get_rect(topleft=(x, y))
 
         self.y_inicial = float(y)
@@ -378,3 +379,6 @@ EFEITOS = {
     "alimento": Alimento,
     "kit": KitPrimeirosSocorros,
 }
+
+# ordem que aparece no painel
+tiposColetaveis = (Agua, Alimento, KitPrimeirosSocorros)
