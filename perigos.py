@@ -1,5 +1,5 @@
 """
-perigos.py - correnteza, galhos e troncos flutuantes, jacarés e capivaras.
+perigos.py - correnteza, galhos e troncos flutuantes, jacarés e troncos rolantes.
 
 O dano sai direto de status.vida (agua.py). Depois de um golpe o personagem
 fica invencível por INVENCIVEL_FRAMES e pisca.
@@ -16,16 +16,16 @@ ESCALA = 3   # tamanho de cada pixel dos sprites na tela
 INVENCIVEL_FRAMES = 60          # ~1 s
 
 DANO_GALHO = 8
-DANO_TRONCO = 14
+DANO_TRONCO_AGUA = 14
+DANO_TRONCO_ROLANTE = 12
 DANO_JACARE = 25
-DANO_CAPIVARA = 10
 
 # Correnteza: empurra quem está dentro d'água (px/frame, soma-se à chuva)
 CORRENTEZA_SENTIDO = -1         # -1 = para a esquerda, 1 = para a direita
 CORRENTEZA_BASE = 0.7
 CORRENTEZA_CHUVA = 0.5
 
-# Galhos e troncos: só surgem com a água acima do chão (y menor que o limite)
+# Galhos e troncos na água: só surgem com a água acima do chão
 ENTULHO_NIVEL_MAX = 408
 ENTULHO_VEL_BASE = 1.6
 ENTULHO_VEL_CHUVA = 1.2
@@ -44,10 +44,10 @@ RECARGA_FRAMES = 90
 BOTE_ALTURA = 62
 BOTE_ALCANCE = 34
 
-# Capivaras: (x central, y do topo da plataforma, alcance da patrulha)
-CAPIVARAS = [(650, 400, 150), (1250, 400, 150), (1590, 400, 110),
-             (2260, 400, 150), (775, 250, 50)]
-CAPIVARA_VEL = 0.8
+# Troncos rolantes: (x central, y do topo da plataforma, alcance da patrulha)
+TRONCOS_ROLANTES = [(650, 400, 150), (1250, 400, 150), (1590, 400, 110),
+                    (2260, 400, 150), (775, 250, 50)]
+TRONCO_ROLANTE_VEL = 1.1
 
 
 def forca_correnteza(intensidade_chuva):
@@ -131,8 +131,6 @@ def _par(largura, altura, formas, sombras, paleta):
     return s, pygame.transform.flip(s, True, False)
 
 
-PAL_CAPIVARA = {"o": (50, 26, 14), "B": (181, 110, 58), "L": (226, 160, 92),
-                "D": (128, 72, 38), "d": (104, 58, 30), "e": (24, 12, 8)}
 PAL_JACARE = {"o": (8, 44, 24), "B": (40, 140, 60), "L": (86, 204, 84), "D": (22, 92, 42),
               "w": (226, 226, 188), "m": (150, 40, 52), "W": (246, 246, 232),
               "y": (250, 226, 70), "e": (10, 10, 10)}
@@ -141,17 +139,25 @@ PAL_MADEIRA = {"o": (48, 28, 14), "B": (150, 98, 52), "L": (200, 144, 84), "D": 
                "g": (84, 150, 52), "G": (132, 192, 72)}
 
 
-def _capivara(quadro):
-    nb, nf, fb, ff = [(2, 11, 5, 9), (4, 9, 3, 12)][quadro]
+def _tronco_rolante(quadro):
+    """Tronco visto de lado rolando (4 quadros de rotação com galhos e anéis)."""
     formas = [
-        ("r", fb, 6, fb + 1, 8, "d"), ("r", ff, 6, ff + 1, 8, "d"),
-        ("e", 7, 3, 7.2, 3.3, "B"),
-        ("e", 12.5, 4, 3.6, 2.7, "B"), ("r", 13, 3, 15, 5, "B"),
-        ("r", 10, 0, 11, 1, "D"),
-        ("p", 12, 3, "e"), ("p", 15, 4, "e"),
-        ("r", nb, 6, nb + 1, 8, "B"), ("r", nf, 6, nf + 1, 8, "B"),
+        ("e", 4.5, 4.5, 3.6, 3.6, "B"),
+        ("e", 4.5, 4.5, 2.5, 2.5, "R"),
+        ("p", 4, 4, "k"), ("p", 5, 5, "k"),
     ]
-    return _par(16, 9, formas, {"B": ("L", "D")}, PAL_CAPIVARA)
+    rotacoes = [
+        [("p", 4, 0, "D"), ("p", 5, 0, "g"), ("p", 5, 9, "D"), ("p", 4, 9, "g"),
+         ("p", 4, 3, "r"), ("p", 5, 6, "r"), ("p", 3, 5, "r"), ("p", 6, 4, "r")],
+        [("p", 8, 1, "D"), ("p", 9, 1, "g"), ("p", 1, 8, "D"), ("p", 0, 8, "g"),
+         ("p", 6, 3, "r"), ("p", 3, 6, "r"), ("p", 4, 3, "r"), ("p", 5, 6, "r")],
+        [("p", 9, 4, "D"), ("p", 9, 5, "g"), ("p", 0, 5, "D"), ("p", 0, 4, "g"),
+         ("p", 6, 4, "r"), ("p", 3, 5, "r"), ("p", 5, 3, "r"), ("p", 4, 6, "r")],
+        [("p", 8, 8, "D"), ("p", 8, 9, "g"), ("p", 1, 1, "D"), ("p", 1, 0, "g"),
+         ("p", 6, 6, "r"), ("p", 3, 3, "r"), ("p", 3, 5, "r"), ("p", 6, 4, "r")],
+    ]
+    formas += rotacoes[quadro]
+    return _superficie(_acabamento(_grade(10, 10, formas), {"B": ("L", "D")}), PAL_MADEIRA)
 
 
 def _jacare_bote():
@@ -203,7 +209,7 @@ def _galho():
 
 def _sprites():
     return {
-        "capivara": [_capivara(0), _capivara(1)],
+        "tronco_rolante": [_tronco_rolante(q) for q in range(4)],
         "bote": _jacare_bote(),
         "olhos": _jacare_olhos(),
         "tronco": _tronco(),
@@ -219,7 +225,7 @@ class Entulho:
         self.tipo = tipo
         self.sprite = sprite
         self.larg, self.alt = sprite.get_size()
-        self.dano = DANO_TRONCO if tipo == "tronco" else DANO_GALHO
+        self.dano = DANO_TRONCO_AGUA if tipo == "tronco" else DANO_GALHO
         self.x = float(x)
         self.y = 0.0
         self.desloc = desloc        # distância abaixo da superfície (negativa = boiando)
@@ -316,7 +322,6 @@ class Jacare:
         img, x, y, vis = self.pose
         tela.blit(img, (int(x) - camera_x, int(y)), (0, 0, img.get_width(), int(vis)))
         if self.estado == "alerta":
-            # bolhas subindo ao lado da cabeça
             for i in range(3):
                 bx = int(self.x) - camera_x + self.sentido * (24 + i * 7)
                 by = int(y) - 2 - ((self.t * 2 + i * 5) % 14)
@@ -324,14 +329,14 @@ class Jacare:
 
 
 # ----------------------------------------------------------------------
-# Capivara
+# Tronco rolante nas plataformas secas
 # ----------------------------------------------------------------------
-class Capivara:
+class TroncoRolante:
     def __init__(self, plat, x_centro, alcance, plataformas, sprites):
         self.plat = plat
         self.plataformas = plataformas
-        self.quadros = sprites["capivara"]
-        self.larg, self.alt = self.quadros[0][0].get_size()
+        self.quadros = sprites["tronco_rolante"]
+        self.larg, self.alt = self.quadros[0].get_size()
         self.x0 = x_centro - self.larg / 2
         self.min_x = max(plat.rect.left, x_centro - alcance - self.larg / 2)
         self.max_x = min(plat.rect.right - self.larg, x_centro + alcance - self.larg / 2)
@@ -340,10 +345,10 @@ class Capivara:
     def reiniciar(self):
         self.x = min(max(self.x0, self.min_x), self.max_x)
         self.sentido = -1
-        self.anim = random.randint(0, 19)
+        self.anim = random.randint(0, 23)
         self.rect = pygame.Rect(int(self.x), self.plat.rect.top - self.alt, self.larg, self.alt)
 
-    def _bloqueada(self, rect):
+    def _bloqueado(self, rect):
         """Bate em outra plataforma sólida (árvore caída, por exemplo)?"""
         for p in self.plataformas:
             if p is not self.plat and p.solida() and rect.colliderect(p.rect):
@@ -351,13 +356,13 @@ class Capivara:
         return False
 
     def atualizar(self):
-        self.anim += 1
-        x = self.x + self.sentido * CAPIVARA_VEL
+        self.anim += self.sentido
+        x = self.x + self.sentido * TRONCO_ROLANTE_VEL
         if x <= self.min_x or x >= self.max_x:
             x = min(max(x, self.min_x), self.max_x)
             self.sentido = -self.sentido
         teste = pygame.Rect(int(x), self.plat.rect.top - self.alt, self.larg, self.alt)
-        if self._bloqueada(teste):
+        if self._bloqueado(teste):
             self.sentido = -self.sentido
         else:
             self.x = x
@@ -365,10 +370,10 @@ class Capivara:
 
     def hit(self):
         r = self.rect
-        return pygame.Rect(r.x + 6, r.y + 6, r.width - 12, r.height - 6)
+        return pygame.Rect(r.x + 6, r.y + 6, r.width - 12, r.height - 12)
 
     def desenhar(self, tela, camera_x):
-        quadro = self.quadros[(self.anim // 10) % 2][0 if self.sentido > 0 else 1]
+        quadro = self.quadros[(self.anim // 6) % len(self.quadros)]
         tela.blit(quadro, (self.rect.x - camera_x, self.rect.y))
 
 
@@ -381,13 +386,13 @@ class Perigos:
         self.largura_fase = largura_fase
         self.sprites = _sprites()
         self.jacares = [Jacare(x, self.sprites) for x in JACARES_X]
-        self.capivaras = []
-        for x, y_topo, alcance in CAPIVARAS:
+        self.troncos = []
+        for x, y_topo, alcance in TRONCOS_ROLANTES:
             plat = next((p for p in plataformas
                          if p.tipo == "normal" and p.rect.top == y_topo
                          and p.rect.left <= x <= p.rect.right), None)
             if plat is not None:
-                self.capivaras.append(Capivara(plat, x, alcance, plataformas, self.sprites))
+                self.troncos.append(TroncoRolante(plat, x, alcance, plataformas, self.sprites))
         self.reiniciar()
 
     def reiniciar(self):
@@ -396,8 +401,8 @@ class Perigos:
         self.espera = random.randint(60, 120)
         for j in self.jacares:
             j.reiniciar()
-        for c in self.capivaras:
-            c.reiniciar()
+        for tr in self.troncos:
+            tr.reiniciar()
 
     def piscando(self):
         """True nos frames em que o personagem fica escondido durante a invencibilidade."""
@@ -428,7 +433,7 @@ class Perigos:
         self.entulho.append(Entulho(tipo, sprite, x, desloc, random.uniform(0.8, 1.2)))
 
     def atualizar(self, jogador, status, lago, chuva):
-        """Move os perigos e aplica o dano em status.vida. Chamar antes de status.atualizar()."""
+        """Move os perigos e aplica dano em status.vida. Devolve True se houve golpe."""
         if self.invencivel > 0:
             self.invencivel -= 1
         camera_x = max(0, min(jogador.centerx - self.largura // 2, self.largura_fase - self.largura))
@@ -438,35 +443,36 @@ class Perigos:
             e.atualizar(lago, chuva)
         self.entulho = [e for e in self.entulho
                         if -300 < e.x - camera_x < self.largura + 300]
-        for c in self.capivaras:
-            c.atualizar()
+        for tr in self.troncos:
+            tr.atualizar()
         for j in self.jacares:
             j.atualizar(jogador, lago)
 
         if self.invencivel > 0:
-            return
+            return False
         for j in self.jacares:
             if j.golpe is not None and jogador.colliderect(j.golpe):
                 self._golpe(status, DANO_JACARE)
-                return
+                return True
         for e in self.entulho:
             if e.ativo and jogador.colliderect(e.hit()):
                 e.ativo = False
                 self._golpe(status, e.dano)
-                return
-        for c in self.capivaras:
-            if jogador.colliderect(c.hit()):
-                self._golpe(status, DANO_CAPIVARA)
-                return
+                return True
+        for tr in self.troncos:
+            if jogador.colliderect(tr.hit()):
+                self._golpe(status, DANO_TRONCO_ROLANTE)
+                return True
+        return False
 
     def desenhar_fundo(self, tela, camera_x):
-        """Galhos e troncos, atrás das plataformas."""
+        """Galhos e troncos flutuantes, atrás das plataformas."""
         for e in self.entulho:
             e.desenhar(tela, camera_x)
 
     def desenhar_frente(self, tela, camera_x):
-        """Capivaras e jacarés, na frente das plataformas e atrás do personagem."""
-        for c in self.capivaras:
-            c.desenhar(tela, camera_x)
+        """Troncos rolantes e jacarés, na frente das plataformas e atrás do personagem."""
+        for tr in self.troncos:
+            tr.desenhar(tela, camera_x)
         for j in self.jacares:
             j.desenhar(tela, camera_x)
