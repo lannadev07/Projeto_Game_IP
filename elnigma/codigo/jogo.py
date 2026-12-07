@@ -10,7 +10,7 @@ from codigo.jogador import Jogador
 from codigo.painel import Painel
 from codigo.tela_inicial import TelaInicial
 
-# ordem das fases
+#ordem das fases(atuais)
 ordemFases = (FaseCaatinga, FaseAmazonia)
 
 
@@ -32,9 +32,9 @@ class Jogo:
         self.relogio = pygame.time.Clock()
         self.rodando = True
         self.morto = False
-        self.estado = "menu"        # "menu" ou "jogando"
+        self.estado = "menu"        #pode estar "menu" ou "jogando"
 
-        # jogo roda em 960x540, aqui calcula o quanto ampliar
+        #jogo roda em 960x540, aqui calcula o quanto ampliar
         # (se sobrar espaço fica com borda preta)
         self.telaCheia = iniciarTelaCheia
         self.escala = 1.0
@@ -50,13 +50,22 @@ class Jogo:
         self.indiceFase = 0
         self.fase = None
 
-    # fases
+    #fases
     def _iniciarFase(self, indice):
         self.indiceFase = indice
         self.fase = ordemFases[indice]()
-        self.jogador.renascer(*self.fase.pontoInicial)
+        self.jogador.renascer(*self.fase.pontoInicial)   # (também enche a vida)
         self.estado = "jogando"
+        self.morto = False
         self._atualizarMouse()
+
+    def _reiniciarFase(self):
+        """morreu: tenta a mesma fase de novo"""
+        self.inventario.itens.clear()
+        self._iniciarFase(self.indiceFase)
+
+    def _rectBotaoTentarNovamente(self):
+        return self.painel.retanguloBotaoMorte(self.escala, self.deslocamento)
 
     def _proximaFase(self):
         self._iniciarFase((self.indiceFase + 1) % len(ordemFases))
@@ -72,8 +81,8 @@ class Jogo:
         self._atualizarAreaVisivel()
 
     def _atualizarMouse(self):
-        # no menu o mouse aparece sempre (tem botão)
-        pygame.mouse.set_visible(self.estado == "menu" or not self.telaCheia)
+        # no menu e na tela de morte o mouse aparece sempre (tem botão)
+        pygame.mouse.set_visible(self.estado == "menu" or self.morto or not self.telaCheia)
 
     def _atualizarAreaVisivel(self):
         larguraJanela, alturaJanela = self.tela.get_size()
@@ -113,6 +122,9 @@ class Jogo:
                     self.rodando = False
                 elif evento.key in controles["telaCheia"]:
                     self.alternarTelaCheia()
+                elif self.morto:
+                    if evento.key in controles["confirmar"]:
+                        self._reiniciarFase()
                 elif self.estado == "jogando":
                     if evento.key in controles["pular"]:
                         self.jogador.pular()
@@ -123,25 +135,33 @@ class Jogo:
                 self._iniciarFase(0)
 
     def _atualizar(self):
-        if self.estado != "jogando":
+        if self.estado != "jogando" or self.morto:
             return
         self.jogador.lerTeclas(pygame.key.get_pressed())
         self.fase.atualizar(self.jogador)
+        if self.jogador.vida <= 0:
+            self.morto = True
+            self._atualizarMouse()
+            return
         if self.fase.concluida(self.jogador):
             self._proximaFase()
 
     def _desenhar(self):
         self.tela.fill((0, 0, 0))
-        # tudo é cortado na área visível, senão o cenário vaza pras bordas pretas
+        #tudo é cortado na área visível, senão o cenário vaza pras bordas pretas
         self.tela.set_clip(pygame.Rect(self.deslocamento, self.tamanhoVisivel))
         if self.estado == "menu":
             self.telaInicial.desenhar(self.tela, self.escala, self.deslocamento)
         else:
-            # o jogador é desenhado em coordenadas do mundo, então desconta a câmera
+            # o jogador é desenhado em coordenadas do mundo, ent desconta a câmera
             deslocamentoMundo = (self.deslocamento[0] - self.fase.camera * self.escala, self.deslocamento[1])
-            # desenha direto no tamanho final pra nao ficar borrado
+
+            #desenha direto no tamanho final pra nao ficar borrado
             self.fase.desenhar(self.tela, self.escala, self.deslocamento)
             self.jogador.desenhar(self.tela, self.escala, deslocamentoMundo)
-            self.painel.desenhar(self.tela, self.escala, self.deslocamento)
+            self.painel.desenhar(self.tela, self.escala, self.deslocamento, self.jogador,
+                                 getattr(self.fase, "sobrevivencia", None))
+            if self.morto:
+                self.painel.desenharMorte(self.tela, self.escala, self.deslocamento)
         self.tela.set_clip(None)
         pygame.display.flip()
