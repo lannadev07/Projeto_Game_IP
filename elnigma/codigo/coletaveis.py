@@ -1,8 +1,20 @@
-import pygame
+import math
 import os
+import random
+import pygame
 
+# Caminhos absolutos baseados na localização deste arquivo (elnigma/codigo/coletaveis.py)
+_DIR_ATUAL = os.path.dirname(os.path.abspath(__file__))
+_RAIZ_PROJETO = os.path.abspath(os.path.join(_DIR_ATUAL, "..", ".."))
+PASTA_SONS = os.path.join(_RAIZ_PROJETO, "assets", "sounds")
 
-caminhoGarrafaCaatinga = os.path.join(os.path.dirname(__file__),"..","recursos","coletaveis_img","agua_caatinga.png")
+SOM_COLETA = "coletar_brilho.wav"
+VOLUME_COLETA = 0.6
+
+caminhoGarrafaCaatinga = os.path.join(
+    _DIR_ATUAL, "..", "recursos", "coletaveis_img", "agua_caatinga.png"
+)
+
 
 def _desenharGradePixelArt(grade, paleta, tamanhoFinal=28):
     """Constrói um sprite pixel art a partir de uma matriz de caracteres."""
@@ -16,30 +28,149 @@ def _desenharGradePixelArt(grade, paleta, tamanhoFinal=28):
     return pygame.transform.scale(base, (tamanhoFinal, tamanhoFinal))
 
 
+class Particula(pygame.sprite.Sprite):
+    """Bolinha que sai do item quando ele é coletado."""
+
+    def __init__(self, centro, cor):
+        super().__init__()
+        self.pos = pygame.Vector2(centro)
+        angulo = random.uniform(0, math.tau)
+        velocidade = random.uniform(60, 160)
+        self.vel = pygame.Vector2(math.cos(angulo), math.sin(angulo)) * velocidade
+        self.cor = cor
+        self.duracao = random.uniform(0.35, 0.6)
+        self.tempo = 0.0
+        self.raio = random.randint(2, 4)
+        self.imagem = pygame.Surface((self.raio * 2, self.raio * 2), pygame.SRCALPHA)
+        self.rect = self.imagem.get_rect(center=self.pos)
+
+    def update(self, dt=1 / 60):
+        self.tempo += dt
+        if self.tempo >= self.duracao:
+            self.kill()
+            return
+        self.pos += self.vel * dt
+        self.vel *= 0.92
+        alfa = max(0, int(255 * (1 - self.tempo / self.duracao)))
+        self.imagem.fill((0, 0, 0, 0))
+        pygame.draw.circle(self.imagem, (*self.cor, alfa), (self.raio, self.raio), self.raio)
+        self.rect.center = self.pos
+
+
+class TextoFlutuante(pygame.sprite.Sprite):
+    """Texto que sobe e some (ex.: '+ Água')."""
+
+    _fonte = None
+
+    def __init__(self, centro, texto, cor):
+        super().__init__()
+        if TextoFlutuante._fonte is None:
+            TextoFlutuante._fonte = pygame.font.Font(None, 24)
+        self.base = TextoFlutuante._fonte.render(texto, True, cor)
+        self.imagem = self.base.copy()
+        self.pos = pygame.Vector2(centro)
+        self.rect = self.imagem.get_rect(center=self.pos)
+        self.duracao = 0.9
+        self.tempo = 0.0
+
+    def update(self, dt=1 / 60):
+        self.tempo += dt
+        if self.tempo >= self.duracao:
+            self.kill()
+            return
+        self.pos.y -= 40 * dt
+        self.imagem = self.base.copy()
+        self.imagem.set_alpha(max(0, int(255 * (1 - self.tempo / self.duracao))))
+        self.rect.center = self.pos
+
+
 class Coletavel(pygame.sprite.Sprite):
-    """classe mãe dos itens"""
+    """Classe mãe dos itens coletáveis."""
 
     tipo = "item"
     rotulo = "Item"
     cor = (255, 255, 255)
+    DURACAO_COLETA = 0.35
+
+    _somColeta = None
+    _somCarregado = False
 
     def __init__(self, x, y):
         super().__init__()
-        self.imagem = self._criarImagem()
-        # tem que chamar rect senão o spritecollide não funciona
+        self.imagemBase = self._criarImagem()
+        self.imagem = self.imagemBase
         self.rect = self.imagem.get_rect(center=(x, y))
+        self.yInicial = float(self.rect.y)
+        self.coletado = False
+        self.tempoColeta = 0.0
 
     def _criarImagem(self):
         superficie = pygame.Surface((24, 24), pygame.SRCALPHA)
         pygame.draw.circle(superficie, self.cor, (12, 12), 11)
         return superficie
 
-    def aplicar(self, jogador):
-        """quando pega o item, soma no inventario"""
+    @staticmethod
+    def _carregarSom():
+        if Coletavel._somCarregado:
+            return Coletavel._somColeta
+
+        Coletavel._somCarregado = True
+        caminho = os.path.join(PASTA_SONS, SOM_COLETA)
+        try:
+            som = pygame.mixer.Sound(caminho)
+            som.set_volume(VOLUME_COLETA)
+            Coletavel._somColeta = som
+        except (pygame.error, FileNotFoundError):
+            print(f"[aviso] Som não encontrado: {caminho}")
+        return Coletavel._somColeta
+
+    def _tocarSom(self):
+        som = self._carregarSom()
+        if som:
+            som.play()
+
+    def _criarEfeitos(self, grupoEfeitos):
+        if grupoEfeitos is None:
+            return
+        for _ in range(10):
+            grupoEfeitos.add(Particula(self.rect.center, self.cor))
+        grupoEfeitos.add(
+            TextoFlutuante((self.rect.centerx, self.rect.top), f"+ {self.rotulo}", self.cor)
+        )
+
+    def aplicar(self, jogador, grupoEfeitos=None):
+        """Quando pega o item: soma no inventário, toca som e dispara partículas."""
+        if self.coletado:
+            return False
+        self.coletado = True
+        self.tempoColeta = 0.0
+        self._tocarSom()
+        self._criarEfeitos(grupoEfeitos)
+
         jogador.inventario.adicionar(self.tipo)
         jogador.energia = min(jogador.energiaMax, jogador.energia + 30.0)
         if jogador.energia >= 15.0:
             jogador.fadiga = False
+        return True
+
+    def update(self, dt=1 / 60):
+        if not self.coletado:
+            return
+        self.tempoColeta += dt
+        progresso = min(self.tempoColeta / self.DURACAO_COLETA, 1.0)
+        if progresso >= 1.0:
+            self.kill()
+            return
+
+        escala = 1.0 - 0.5 * progresso
+        w = max(1, int(self.imagemBase.get_width() * escala))
+        h = max(1, int(self.imagemBase.get_height() * escala))
+        self.imagem = pygame.transform.scale(self.imagemBase, (w, h))
+        self.imagem.set_alpha(max(0, int(255 * (1 - progresso))))
+
+        centroX = self.rect.centerx
+        centroY = self.yInicial + self.imagemBase.get_height() / 2 - 25 * progresso
+        self.rect = self.imagem.get_rect(center=(centroX, centroY))
 
 
 class Agua(Coletavel):
@@ -48,7 +179,6 @@ class Agua(Coletavel):
     cor = (60, 175, 255)
 
     def _criarImagem(self):
-        # Cantil de explorador em pixel art (formato arredondado com alça e tampa)
         grade = [
             "......OOOO......",
             ".....OmmmmO.....",
@@ -86,28 +216,31 @@ class AguaCaatinga(Agua):
     """Garrafa de água exclusiva da fase da Caatinga."""
 
     def _criarImagem(self):
-        imagem = pygame.image.load(
-            caminhoGarrafaCaatinga
-        ).convert_alpha()
+        imagem = pygame.image.load(caminhoGarrafaCaatinga).convert_alpha()
+        return pygame.transform.scale(imagem, (32, 32))
 
-        imagem = pygame.transform.scale(imagem, (32, 32))
-
-        return imagem
 
 class Alimento(Coletavel):
     tipo = "alimento"
     rotulo = "Açaí"
-    cor = (138, 43, 226)
+    cor = (180, 90, 255)
 
-    def aplicar(self, jogador):
+    def aplicar(self, jogador, grupoEfeitos=None):
+        if self.coletado:
+            return False
+        self.coletado = True
+        self.tempoColeta = 0.0
+        self._tocarSom()
+        self._criarEfeitos(grupoEfeitos)
+
         jogador.inventario.adicionar(self.tipo)
         jogador.energia = min(jogador.energiaMax, jogador.energia + 25.0)
         jogador.vida = min(jogador.vidaMax, jogador.vida + 15.0)
         if jogador.energia >= 15.0:
             jogador.fadiga = False
+        return True
 
     def _criarImagem(self):
-        # Tigela (cuia) de açaí amazônico em pixel art
         grade = [
             "......OOO.......",
             ".....OgGGO..OO..",
@@ -144,14 +277,21 @@ class Alimento(Coletavel):
 class KitPrimeirosSocorros(Coletavel):
     tipo = "kit"
     rotulo = "Kit"
-    cor = (240, 240, 240)
+    cor = (80, 225, 110)
 
-    def aplicar(self, jogador):
+    def aplicar(self, jogador, grupoEfeitos=None):
+        if self.coletado:
+            return False
+        self.coletado = True
+        self.tempoColeta = 0.0
+        self._tocarSom()
+        self._criarEfeitos(grupoEfeitos)
+
         jogador.inventario.adicionar(self.tipo)
         jogador.vida = min(jogador.vidaMax, jogador.vida + 35.0)
+        return True
 
     def _criarImagem(self):
-        # Maleta médica de campo em pixel art
         grade = [
             ".....OOOOOO.....",
             "....OhhhhhhO....",
