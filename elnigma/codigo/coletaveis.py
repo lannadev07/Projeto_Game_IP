@@ -1,5 +1,8 @@
 import pygame
+import os
 
+
+caminhoGarrafaCaatinga = os.path.join(os.path.dirname(__file__),"..","recursos","coletaveis_img","agua_caatinga.png")
 
 def _desenharGradePixelArt(grade, paleta, tamanhoFinal=28):
     """Constrói um sprite pixel art a partir de uma matriz de caracteres."""
@@ -78,6 +81,18 @@ class Agua(Coletavel):
         }
         return _desenharGradePixelArt(grade, paleta, 28)
 
+
+class AguaCaatinga(Agua):
+    """Garrafa de água exclusiva da fase da Caatinga."""
+
+    def _criarImagem(self):
+        imagem = pygame.image.load(
+            caminhoGarrafaCaatinga
+        ).convert_alpha()
+
+        imagem = pygame.transform.scale(imagem, (32, 32))
+
+        return imagem
 
 class Alimento(Coletavel):
     tipo = "alimento"

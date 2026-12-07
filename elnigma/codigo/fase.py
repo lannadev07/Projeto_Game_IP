@@ -4,9 +4,11 @@ import random
 
 import pygame
 
-from codigo.coletaveis import Agua, Alimento, KitPrimeirosSocorros
+from codigo.coletaveis import Agua, Alimento, AguaCaatinga, KitPrimeirosSocorros
 from codigo.configuracoes import alturaTela, larguraTela, quadrosPorSegundo
-from codigo.efeitos import AnimaisTerrestres, CenarioAnimado, EntidadesPerigo
+from codigo.efeitos_amazonia import AnimaisTerrestres, CenarioAnimado, EntidadesPerigo
+from codigo.efeitos_caatinga import CenarioCaatinga
+from codigo.sobrevivencia import Sobrevivencia
 
 pastaRecursos = os.path.join(os.path.dirname(__file__), "..", "recursos")
 
@@ -22,7 +24,7 @@ caminhoCacto = os.path.join(pastaRecursos, "obstaculos", "cacto_01.png")
 class FaseAmazonia:
     """fase da amazonia (rio seco + queimadas)"""
 
-    camera = 0   # fase de tela única, câmera parada
+    camera = 0   # fase de tela única, câmera parada(por enquanto) dps vai ser uma fase maior com scroll
 
     def __init__(self):
         self.largura = larguraTela
@@ -119,6 +121,7 @@ class FaseAmazonia:
         """só refaz as imagens se a escala mudar, senao fica lento"""
         self._escalaCache = escala
         tamanhoFundo = (round(self._larguraFundo * escala), round(self.altura * escala))
+        
         # scale (nearest-neighbor) mantém a estética pixel art nítida
         self._fundo = pygame.transform.scale(self._fundoOriginal, tamanhoFundo)
         self._chaoTile = _criarChaoRepetivel(escala)
@@ -247,35 +250,70 @@ def _criarChaoRepetivel(escala):
 
 
 class FaseCaatinga:
-    """primeira fase: caatinga, mapa infinito (se repete a cada 'periodo' px)
-    com buracos no chão e câmera que segue o jogador"""
+    """primeira fase: caatinga (estilo mario, com começo e fim).
 
-    periodo = 2080                           # tamanho de um pedaço, depois dele tudo se repete
-    posicoesCactos = (300, 700, 1100, 1500, 1850)
+    O personagem começa com 0% de hidratação e a vida vai caindo até ele
+    pegar todas as garrafas. Com 100% de hidratação a porta de saída libera.
+    Cactos tiram vida. As regras de hidratação ficam em codigo/sobrevivencia.py"""
+
+    comprimento = 4300             # tamanho da fase em px (a tela continua 960x540)
+    alturaChao = 500
+    danoCacto = 15
+    hitboxCacto = (24, 55)         # (largura, altura) da área do cacto que machuca
+    # centro (x) de cada cacto, todos no chão. nenhum fica embaixo de plataforma
+    posicoesCactos = (300, 730, 1000, 1850, 2200, 2380, 2800, 3040, 3200, 3500, 3830)
+    posicaoPorta = (4160, 436, 50, 64)
+    # a energia (jogador.energia) não vale aqui: nesta fase só contam vida e hidratação.
+    # Se quiser a energia de volta é só trocar pra True
+    usaEnergia = False
 
     def __init__(self):
-        self.largura = 10 ** 9               # sem limite na direita (o da esquerda é o 0)
+        self.largura = self.comprimento
         self.altura = alturaTela
         self.pontoInicial = (80, 430)
         self.camera = 0                      # x do mundo que fica na borda esquerda da tela
+        self.sobrevivencia = Sobrevivencia()
+        self.cenario = CenarioCaatinga()     # fundo animado (efeitos_caatinga.py)
+        self._tempo = 0.0
 
         # chão em blocos, os espaços entre eles são os buracos
-        self._base = [
+        self._chao = [
             pygame.Rect(0, 500, 400, 90),
             pygame.Rect(480, 500, 300, 90),
             pygame.Rect(850, 500, 350, 90),
             pygame.Rect(1270, 500, 350, 90),
             pygame.Rect(1700, 500, 300, 90),
+            pygame.Rect(2080, 500, 380, 90),
+            pygame.Rect(2540, 500, 300, 90),
+            pygame.Rect(2920, 500, 360, 90),
+            pygame.Rect(3360, 500, 300, 90),
+            pygame.Rect(3740, 500, 560, 90),
         ]
-        self.plataformas = list(self._base)
-        self._voltas = (-1, 0, 1)
+        # plataformas no ar (a de 1500 é a mais alta, sobe pela de 1330)
+        self._flutuantes = [
+            pygame.Rect(540, 410, 120, 20),
+            pygame.Rect(1330, 410, 110, 20),
+            pygame.Rect(1500, 330, 110, 20),
+            pygame.Rect(2620, 410, 120, 20),
+        ]
+        self.plataformas = self._chao + self._flutuantes
 
-        # (a posição é o centro do item)
+        larguraCacto, alturaCacto = self.hitboxCacto
+        self.cactos = [pygame.Rect(x - larguraCacto // 2, self.alturaChao - alturaCacto, larguraCacto, alturaCacto)
+                       for x in self.posicoesCactos]
+        self.porta = pygame.Rect(*self.posicaoPorta)
+
+        # (a posição é o centro do item). Ficam 24px acima do chão/plataforma e balançam
+        # (igual na Amazônia). A última garrafa fica perto da porta, com o kit do lado
         self.coletaveis = pygame.sprite.Group(
-            Agua(232, 472),
-            Alimento(612, 472),
-            KitPrimeirosSocorros(1012, 472),
+            AguaCaatinga(240, 476),
+            AguaCaatinga(600, 386),      # em cima da plataforma
+            AguaCaatinga(1555, 306),     # na plataforma mais alta
+            AguaCaatinga(2680, 386),     # em cima da plataforma
+            AguaCaatinga(3960, 476),     # última: completa os 100%
+            KitPrimeirosSocorros(4040, 476),
         )
+        self._ganhoPorGarrafa = 100 / sum(1 for item in self.coletaveis if item.tipo == "agua")
 
         try:
             self._fundoOriginal = pygame.image.load(caminhoFundoCaatinga).convert()
@@ -289,31 +327,58 @@ class FaseCaatinga:
         self._escalaCache = None
         self._fundo = None
         self._imagensChao = []
+        self._imagensFlutuantes = []
         self._cacto = None
+        self._portaFechada = None
+        self._portaAberta = None
         self._imagensItens = {}
 
     # lógica
     def atualizar(self, jogador):
-        # cria as plataformas do pedaço anterior, do atual e do próximo
-        volta = jogador.rect.centerx // self.periodo
-        self._voltas = (volta - 1, volta, volta + 1)
-        self.plataformas = [p.move(k * self.periodo, 0) for k in self._voltas for p in self._base]
-
+        dt = 1 / quadrosPorSegundo
+        self._tempo += dt
+        self.cenario.atualizar(dt)
         jogador.atualizar(self.plataformas, self.largura)
 
-        # caiu no buraco: volta pro início
+        if not self.usaEnergia:
+            jogador.energia = jogador.energiaMax
+            jogador.fadiga = False
+
+        # caiu no buraco: morre direto (o Jogo mostra a tela de morte)
         if jogador.rect.top > self.altura:
-            jogador.renascer(*self.pontoInicial)
+            jogador.vida = 0.0
+
+        for cacto in self.cactos:
+            if jogador.rect.colliderect(cacto):
+                if jogador.sofrerDano(self.danoCacto):
+                    self._empurrar(jogador, cacto)
+                break
 
         for item in pygame.sprite.spritecollide(jogador, self.coletaveis, True):
-            item.aplicar(jogador)
+            item.aplicar(jogador)             # o kit devolve vida aqui dentro
+            if item.tipo == "agua":
+                restantes = sum(1 for outro in self.coletaveis if outro.tipo == "agua")
+                self.sobrevivencia.beberAgua(self._ganhoPorGarrafa, ultima=restantes == 0)
 
-        self.camera = max(0, jogador.rect.centerx - larguraTela // 2)
+        self.sobrevivencia.atualizar(jogador, dt)
+        self.camera = max(0, min(jogador.rect.centerx - larguraTela // 2, self.comprimento - larguraTela))
+
+    @staticmethod
+    def _empurrar(jogador, cacto):
+        """joga o personagem pra trás do cacto e dá um pulinho"""
+        if jogador.rect.centerx < cacto.centerx:
+            jogador.rect.right = cacto.left - 6
+        else:
+            jogador.rect.left = cacto.right + 6
+        jogador.posicao.x = jogador.rect.x
+        jogador.velocidadeY = -6
+        jogador.noChao = False
+        jogador.pulou = True
+        jogador.animador.tocar("pulando", reiniciar=True, inicio=1)
 
     def concluida(self, jogador):
-        """quando passa pra próxima fase. Por enquanto: pegou todos os itens.
-        (troque pela condição que quiser)"""
-        return len(self.coletaveis) == 0
+        """passa de fase: 100% de hidratação (porta liberada) e chegou na porta"""
+        return self.sobrevivencia.hidratado and jogador.rect.colliderect(self.porta)
 
     # desenho
     def _refazerCache(self, escala):
@@ -323,16 +388,20 @@ class FaseCaatinga:
             self._fundo = pygame.transform.smoothscale(self._fundoOriginal, tamanho)
         self._imagensChao = [
             pygame.transform.smoothscale(self._chaoOriginal, (round(p.w * escala), round(p.h * escala)))
-            for p in self._base
+            for p in self._chao
         ]
-        self._cacto = pygame.transform.smoothscale(self._cactoOriginal, (round(60 * escala), round(90 * escala)))
+        self._imagensFlutuantes = [_criarPlataforma(p.w, p.h, escala) for p in self._flutuantes]
+        self._cacto = pygame.transform.smoothscale(self._cactoOriginal, (round(80 * escala), round(120 * escala)))
+        self._portaFechada = _criarPorta(self.porta.w, self.porta.h, escala, aberta=False)
+        self._portaAberta = _criarPorta(self.porta.w, self.porta.h, escala, aberta=True)
         self._imagensItens = {}
 
     def _imagemItem(self, item, escala):
         chave = type(item)
         if chave not in self._imagensItens:
             largura, altura = item.imagem.get_size()
-            self._imagensItens[chave] = pygame.transform.smoothscale(
+            # scale (nearest-neighbor) mantém o sprite pixel art nítido, igual na Amazônia
+            self._imagensItens[chave] = pygame.transform.scale(
                 item.imagem, (round(largura * escala), round(altura * escala)))
         return self._imagensItens[chave]
 
@@ -350,27 +419,117 @@ class FaseCaatinga:
             superficie.blit(self._fundo, (deslocamentoX + posicao, deslocamentoY))
         else:
             superficie.fill((240, 190, 120))
+        self.cenario.desenharFundo(superficie, escala, deslocamento, camera)
 
         # chão
-        for k in self._voltas:
-            for plataforma, imagem in zip(self._base, self._imagensChao):
-                x = plataforma.x + k * self.periodo - camera
-                if -400 < x < larguraTela:
-                    superficie.blit(imagem, (deslocamentoX + round(x * escala),
-                                             deslocamentoY + round((plataforma.y - 25) * escala)))
+        for plataforma, imagem in zip(self._chao, self._imagensChao):
+            x = plataforma.x - camera
+            if x + plataforma.w > 0 and x < larguraTela:
+                superficie.blit(imagem, (deslocamentoX + round(x * escala),
+                                         deslocamentoY + round((plataforma.y - 25) * escala)))
 
-        # cactos decorativos
-        for k in self._voltas:
-            for xBase in self.posicoesCactos:
-                x = xBase + k * self.periodo - camera - 30
-                if -60 < x < larguraTela:
-                    superficie.blit(self._cacto, (deslocamentoX + round(x * escala),
-                                                  deslocamentoY + round(410 * escala)))
+        # plataformas no ar
+        for plataforma, imagem in zip(self._flutuantes, self._imagensFlutuantes):
+            x = plataforma.x - camera
+            if x + plataforma.w > 0 and x < larguraTela:
+                superficie.blit(imagem, (deslocamentoX + round(x * escala),
+                                         deslocamentoY + round((plataforma.y - 4) * escala)))
 
+        # porta de saída (acesa quando libera)
+        x = self.porta.x - camera
+        if -100 < x < larguraTela:
+            imagem = self._portaAberta if self.sobrevivencia.hidratado else self._portaFechada
+            superficie.blit(imagem, (deslocamentoX + round(x * escala),
+                                     deslocamentoY + round(self.porta.y * escala)))
+
+        # cactos 
+        for cacto in self.cactos:
+            x = cacto.centerx - 30 - camera
+            if -60 < x < larguraTela:
+                superficie.blit(self._cacto, (deslocamentoX + round(x * escala),
+                                              deslocamentoY + round((self.alturaChao - 110) * escala)))
+
+        # itens flutuando (balançam pra cima e pra baixo, cada um em uma fase)
         for item in self.coletaveis:
+            xItem = item.rect.x - camera
+            if xItem + item.rect.w < -40 or xItem > larguraTela + 40:
+                continue
             imagem = self._imagemItem(item, escala)
-            superficie.blit(imagem, (deslocamentoX + round((item.rect.x - camera) * escala),
-                                     deslocamentoY + round(item.rect.y * escala)))
+            flutuacao = math.sin(self._tempo * 3.5 + item.rect.x * 0.05) * 3.0
+            superficie.blit(imagem, (deslocamentoX + round(xItem * escala),
+                                     deslocamentoY + round((item.rect.y + flutuacao) * escala)))
+
+        # poeira passando por cima de tudo
+        self.cenario.desenharPoeira(superficie, escala, deslocamento, camera)
+
+
+def _criarPorta(largura, altura, escala, aberta):
+    """Porta em arco de pixel art, com contorno escuro e pixels maiores."""
+
+    # Desenha em resolução reduzida para criar pixels maiores
+    larguraBase = max(1, round(largura * escala / 2))
+    alturaBase = max(1, round(altura * escala / 2))
+
+    superficie = pygame.Surface(
+        (larguraBase, alturaBase),
+        pygame.SRCALPHA)
+
+    w, h = superficie.get_size()
+
+    contorno = (30, 20, 18)
+    barro = (166, 91, 55)
+    madeira = (112, 70, 43)
+    madeiraClara = (145, 96, 57)
+    dourado = (255, 190, 65)
+
+    # Estrutura externa da porta
+    pygame.draw.rect(superficie, contorno,(1, 5, w - 2, h - 5))
+    pygame.draw.ellipse(superficie, contorno,(1, 0, w - 2, w))
+
+    # Moldura de barro
+    pygame.draw.rect(superficie, barro,(3, 7, w - 6, h - 7))
+    pygame.draw.ellipse(superficie, barro,(3, 2, w - 6, w - 2))
+
+    # Borda interna escura
+    pygame.draw.rect(superficie, contorno,
+        (5, 10, w - 10, h - 10))
+    pygame.draw.ellipse(superficie, contorno,(5, 5, w - 10, w - 5))
+
+    # Interior da porta
+    if aberta:
+        pygame.draw.rect(superficie, (255, 177, 65),(7, 12, w - 14, h - 12))
+        pygame.draw.ellipse(superficie, (255, 205, 100),(7, 7, w - 14, w - 7))
+
+        # Raios de luz
+        for x in range(9, w - 8, 4):
+            pygame.draw.line(superficie, (255, 235, 160),(x, 10), (x, h - 3), 1)
+
+        # Porta aberta de lado
+        pygame.draw.rect(superficie, madeira,(7, h // 2, 4, h // 2 - 2))
+    else:
+        pygame.draw.rect(superficie, madeira,(7, 12, w - 14, h - 12))
+        pygame.draw.ellipse(superficie, madeira,(7, 7, w - 14, w - 7))
+
+        # Tábuas verticais
+        for x in range(10, w - 8, 5):
+            pygame.draw.line(superficie, madeiraClara,(x, 12), (x, h - 3), 1)
+            
+
+        # Faixas de metal
+        for y in (h // 2, h - 9):
+            pygame.draw.rect(superficie, (65, 65, 75),(6, y, w - 12, 2))
+
+        # Cadeado
+        pygame.draw.rect(superficie, contorno,(w // 2 - 3, h // 2 - 5, 7, 9))
+        pygame.draw.rect(superficie, dourado,(w // 2 - 2, h // 2 - 4, 5, 7))
+
+    # quadrado decorativo no topo
+    pygame.draw.rect(superficie, (255, 195, 65),(w // 2 - 2, 2, 5, 5))
+
+    # Amplia sem suavizar, preservando os pixels grandes
+    tamanhoFinal = (max(1, round(largura * escala)),max(1, round(altura * escala)))
+
+    return pygame.transform.scale(superficie, tamanhoFinal)
 
 
 def _criarPlataforma(largura, altura, escala):
