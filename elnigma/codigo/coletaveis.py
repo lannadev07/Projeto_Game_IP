@@ -95,7 +95,7 @@ class Coletavel(pygame.sprite.Sprite):
     _somColeta = None
     _somCarregado = False
 
-    def __init__(self, x, y):
+    def __init__(self, x, y, tamanho=(32, 32)):
         super().__init__()
         self.imagemBase = self._criarImagem()
         self.imagem = self.imagemBase
@@ -175,6 +175,13 @@ class Coletavel(pygame.sprite.Sprite):
 
 class Agua(Coletavel):
     tipo = "agua"
+    nome = "Água"
+    arquivo_imagem = "agua.png"
+    cor = (60, 140, 255)
+    quantidade = 30
+
+    def apply(self, jogador):
+        jogador.hydration = min(jogador.hydration + self.quantidade, jogador.max_hydration)
     rotulo = "Água"
     cor = (60, 175, 255)
 
@@ -222,6 +229,14 @@ class AguaCaatinga(Agua):
 
 class Alimento(Coletavel):
     tipo = "alimento"
+    nome = "Alimento"
+    arquivo_imagem = "alimento.png"
+    cor = (220, 60, 60)
+    quantidade = 25
+
+    def apply(self, jogador):
+        jogador.energy = min(jogador.energy + self.quantidade, jogador.max_energy)
+
     rotulo = "Açaí"
     cor = (180, 90, 255)
 
@@ -322,6 +337,13 @@ class KitPrimeirosSocorros(Coletavel):
         }
         return _desenharGradePixelArt(grade, paleta, 28)
 
+
+# Mapa de tipo -> classe (usado pelo Inventario para aplicar o efeito)
+EFEITOS = {
+    "agua": Agua,
+    "alimento": Alimento,
+    "kit": KitPrimeirosSocorros,
+}
 
 # ordem que aparece no painel
 tiposColetaveis = (Agua, Alimento, KitPrimeirosSocorros)
