@@ -10,21 +10,21 @@ ANCORA_Y = 60
 # nome: (fps, se repete)
 animacoes = {
     "parado": (4, True),
-    "andando": (10, True),
-    "correndo": (14, True),
-    "pulando": (10, False),
-    "aterrissando": (12, False),
-    "agachando": (12, False),
+    "andando": (14, True),
+    "correndo": (18, True),
+    "pulando": (13, False),
+    "aterrissando": (14, False),
+    "agachando": (14, False),
     "agachadoParado": (3, True),
-    "andandoAgachado": (8, True),
-    "caindo": (8, True),
+    "andandoAgachado": (11, True),
+    "caindo": (11, True),
     "olhandoParaCima": (6, False),
     "olhandoParaBaixo": (6, False),
-    "virando": (14, False),
+    "virando": (18, False),
 }
 
 # Avança pela distância percorrida para não patinar no chão
-passadaPx = {"andando": 10, "correndo": 9, "andandoAgachado": 10}
+passadaPx = {"andando": 6.5, "correndo": 5.5, "andandoAgachado": 7}
 
 
 def _limparFundoBranco(superficie):

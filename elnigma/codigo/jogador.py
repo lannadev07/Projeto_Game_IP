@@ -31,6 +31,8 @@ class Jogador(pygame.sprite.Sprite):
         self.olhandoCima = False
         self.olhandoBaixo = False
         self.pulou = False         # true se ta no ar por pulo (e nao caindo)
+        self.pulosRestantes = 2
+        self._yQueda = None
         self._plataformas = []
 
         self.animador = Animador()
@@ -65,16 +67,22 @@ class Jogador(pygame.sprite.Sprite):
             velocidade = velocidadeAndar
         self.velocidadeX = sentido * velocidade
 
-    def pular(self):
-        if not self.noChao:
-            return
-        if self.agachado and not self._definirAgachado(False):
-            return   # tem teto, nao pula
-        self.velocidadeY = velocidadePulo
-        self.noChao = False
-        self.pulou = True
-        self.energia = max(0.0, self.energia - 3.5)
-        self.animador.tocar("pulando", reiniciar=True, inicio=1)
+    def pular(self, tecla=None):
+        if self.noChao:
+            if self.agachado and not self._definirAgachado(False):
+                return   # tem teto, nao pula
+            self.velocidadeY = velocidadePulo
+            self.noChao = False
+            self.pulou = True
+            self.pulosRestantes = 1
+            self.energia = max(0.0, self.energia - 3.5)
+            self.animador.tocar("pulando", reiniciar=True, inicio=1)
+        elif self.pulosRestantes > 0 and tecla in (pygame.K_w, pygame.K_SPACE):
+            self.velocidadeY = velocidadePulo
+            self.pulou = True
+            self.pulosRestantes = 0
+            self.energia = max(0.0, self.energia - 3.5)
+            self.animador.tocar("pulando", reiniciar=True, inicio=1)
 
     def sofrerDano(self, quantidade):
         if self.invulneravelTempo > 0:
@@ -90,6 +98,8 @@ class Jogador(pygame.sprite.Sprite):
         self.velocidadeX = 0
         self.velocidadeY = 0
         self.pulou = False
+        self.pulosRestantes = 2
+        self._yQueda = None
         self.vida = self.vidaMax
         self.energia = self.energiaMax
         self.fadiga = False
@@ -119,10 +129,19 @@ class Jogador(pygame.sprite.Sprite):
         xAnterior = self.rect.x
         self._moverHorizontal(plataformas, larguraFase)
         self._moverVertical(plataformas)
+        if not self.noChao:
+            if self.velocidadeY <= 0 or self._yQueda is None:
+                self._yQueda = self.rect.bottom
+        elif not estavaNoChao and self._yQueda is not None:
+            distanciaQueda = self.rect.bottom - self._yQueda
+            if distanciaQueda >= 150:
+                danoQueda = min(20.0, 6.0 + (distanciaQueda - 150) * 0.08)
+                self.sofrerDano(danoQueda)
+            self._yQueda = None
         self._atualizarStatus(1.0 / quadrosPorSegundo)
         self._atualizarAnimacao(estavaNoChao, velocidadeQueda)
         # interpola suavemente a virada horizontal sem trocar bruscamente de sprite
-        self._fatorVirada += (self.direcao - self._fatorVirada) * 0.45
+        self._fatorVirada += (self.direcao - self._fatorVirada) * 0.55
         if abs(self.direcao - self._fatorVirada) < 0.02:
             self._fatorVirada = float(self.direcao)
         animacaoAtual = self.animador.atual
@@ -177,6 +196,7 @@ class Jogador(pygame.sprite.Sprite):
                 if self.velocidadeY > 0:
                     self.rect.bottom = plataforma.top
                     self.noChao = True
+                    self.pulosRestantes = 2
                 elif self.velocidadeY < 0:
                     self.rect.top = plataforma.bottom
                 self.velocidadeY = 0

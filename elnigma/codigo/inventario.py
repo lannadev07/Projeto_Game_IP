@@ -9,3 +9,10 @@ class Inventario:
 
     def contar(self, tipo):
         return self.itens.get(tipo, 0)
+
+    def consumir(self, tipo, quantidade=1):
+        atual = self.itens.get(tipo, 0)
+        if atual < quantidade:
+            return False
+        self.itens[tipo] = atual - quantidade
+        return True

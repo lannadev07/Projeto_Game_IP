@@ -1,13 +1,20 @@
+import os
+import subprocess
 import sys
 
 import pygame
 
 from codigo.coletaveis import tiposColetaveis
 from codigo.configuracoes import alturaTela, controles, iniciarTelaCheia, larguraTela, quadrosPorSegundo
-from codigo.fase import FaseAmazonia
+from codigo.fase import FaseAmazonia, FaseCaatinga
 from codigo.inventario import Inventario
 from codigo.jogador import Jogador
+from codigo.menu_dev import MenuDev
 from codigo.painel import Painel
+from codigo.tela_inicial import TelaInicial
+
+#ordem das fases(atuais)
+ordemFases = (FaseCaatinga, FaseAmazonia)
 
 
 def _usarResolucaoReal():
@@ -24,11 +31,14 @@ class Jogo:
     def __init__(self):
         _usarResolucaoReal()
         pygame.init()
-        pygame.display.set_caption("Eleninho - Amazônia")
+        pygame.display.set_caption("ElNigma")
         self.relogio = pygame.time.Clock()
         self.rodando = True
+        self.morto = False
+        self.vitoria = False
+        self.estado = "menu"        #pode estar "menu" ou "jogando"
 
-        # jogo roda em 960x540, aqui calcula o quanto ampliar
+        #jogo roda em 960x540, aqui calcula o quanto ampliar
         # (se sobrar espaço fica com borda preta)
         self.telaCheia = iniciarTelaCheia
         self.escala = 1.0
@@ -37,27 +47,84 @@ class Jogo:
         self._criarJanela()
 
         self.inventario = Inventario()
-        self.fase = FaseAmazonia()
-        self.jogador = Jogador(*self.fase.pontoInicial, self.inventario)
+        self.telaInicial = TelaInicial()
+        self.menuDev = MenuDev()
         self.painel = Painel(self.inventario, tiposColetaveis)
+        self.jogador = Jogador(0, 0, self.inventario)
         self.jogador.definirEscalaDesenho(self.escala)
+        self.indiceFase = 0
+        self.fase = None
+
+    #fases
+    def _iniciarFase(self, indice):
+        self.indiceFase = indice
+        self.fase = ordemFases[indice]()
+        self.jogador.renascer(*self.fase.pontoInicial)   # (também enche a vida)
+        self.estado = "jogando"
         self.morto = False
+        self.vitoria = False
+        self._atualizarMouse()
 
     def _reiniciarFase(self):
-        self.inventario = Inventario()
-        self.fase = FaseAmazonia()
-        self.jogador = Jogador(*self.fase.pontoInicial, self.inventario)
-        self.painel = Painel(self.inventario, tiposColetaveis)
-        self.jogador.definirEscalaDesenho(self.escala)
+        """morreu ou venceu: tenta a mesma fase de novo"""
+        self.inventario.itens.clear()
+        self._iniciarFase(self.indiceFase)
+
+    def _voltarAoMenu(self):
+        self.inventario.itens.clear()
+        self.fase = None
+        self.estado = "menu"
         self.morto = False
-        pygame.mouse.set_visible(not self.telaCheia)
+        self.vitoria = False
+        self._atualizarMouse()
 
     def _rectBotaoTentarNovamente(self):
-        largura = round(230 * self.escala)
-        altura = round(48 * self.escala)
-        cx = self.deslocamento[0] + round((larguraTela / 2) * self.escala)
-        cy = self.deslocamento[1] + round((alturaTela / 2 + 54) * self.escala)
-        return pygame.Rect(cx - largura // 2, cy - altura // 2, largura, altura)
+        return self.painel.retanguloBotaoMorte(self.escala, self.deslocamento)
+
+    def _proximaFase(self):
+        self._iniciarFase((self.indiceFase + 1) % len(ordemFases))
+
+    def _pularParaFase(self, numero, irParaFim=False):
+        if numero == 1:
+            self.inventario.itens.clear()
+            self._iniciarFase(0)
+            if irParaFim and hasattr(self.fase, "irParaFim"):
+                self.fase.irParaFim(self.jogador)
+        elif numero == 2:
+            self._executarFasePampa(irParaFim=irParaFim)
+        elif numero == 3:
+            self.inventario.itens.clear()
+            self._iniciarFase(1)
+            if irParaFim and hasattr(self.fase, "irParaFim"):
+                self.fase.irParaFim(self.jogador)
+
+    def _irParaSucessoBoss(self):
+        self.inventario.itens.clear()
+        self._iniciarFase(1)
+        if hasattr(self.fase, "irParaFim"):
+            self.fase.irParaFim(self.jogador)
+        if getattr(self.fase, "boss", None) is not None:
+            self.fase.boss.vida = 0.0
+            self.fase.boss.derrotado = True
+        self.vitoria = True
+        self.painel.reiniciarVitoria()
+        self._atualizarMouse()
+
+    def _executarFasePampa(self, irParaFim=False):
+        caminhoPampa = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fase_pampa.py")
+        estavaEmTelaCheia = self.telaCheia
+        if estavaEmTelaCheia:
+            self.telaCheia = False
+            self._criarJanela()
+        try:
+            cmd = [sys.executable, caminhoPampa]
+            if irParaFim:
+                cmd.append("--fim")
+            subprocess.run(cmd, cwd=os.path.dirname(caminhoPampa))
+        finally:
+            if estavaEmTelaCheia:
+                self.telaCheia = True
+            self._criarJanela()
 
     # janela
     def _criarJanela(self):
@@ -66,8 +133,12 @@ class Jogo:
             self.tela = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
         else:
             self.tela = pygame.display.set_mode((larguraTela, alturaTela), pygame.RESIZABLE)
-        pygame.mouse.set_visible(not self.telaCheia)
+        self._atualizarMouse()
         self._atualizarAreaVisivel()
+
+    def _atualizarMouse(self):
+        # mantém o cursor visível também durante o jogo para acessar o menu dev
+        pygame.mouse.set_visible(True)
 
     def _atualizarAreaVisivel(self):
         larguraJanela, alturaJanela = self.tela.get_size()
@@ -99,65 +170,91 @@ class Jogo:
                 if not self.telaCheia:
                     self.tela = pygame.display.get_surface()
                     self._atualizarAreaVisivel()
-            elif evento.type == pygame.MOUSEBUTTONDOWN and evento.button == 1:
-                if self.morto and self._rectBotaoTentarNovamente().collidepoint(evento.pos):
-                    self._reiniciarFase()
-            elif evento.type == pygame.KEYDOWN:
-                if evento.key in controles["sair"]:
-                    self.rodando = False
-                elif evento.key in controles["telaCheia"]:
-                    self.alternarTelaCheia()
-                elif self.morto and evento.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
-                    self._reiniciarFase()
-                elif not self.morto and evento.key in controles["pular"]:
-                    self.jogador.pular()
+            elif evento.type == pygame.KEYDOWN and evento.key in controles["telaCheia"]:
+                self.alternarTelaCheia()
+            else:
+                acaoDev = self.menuDev.tratarEvento(evento, self.escala, self.deslocamento)
+                if acaoDev is not None:
+                    self._atualizarMouse()
+                    if acaoDev == "boss_vitoria":
+                        self._irParaSucessoBoss()
+                    elif isinstance(acaoDev, tuple) and acaoDev[0] == "fase":
+                        irParaFim = acaoDev[2] if len(acaoDev) > 2 else False
+                        self._pularParaFase(acaoDev[1], irParaFim=irParaFim)
+                    continue
+
+                if evento.type == pygame.MOUSEBUTTONDOWN and evento.button == 1:
+                    if self.morto and self._rectBotaoTentarNovamente().collidepoint(evento.pos):
+                        self._reiniciarFase()
+                    elif self.vitoria:
+                        rectJogar, rectMenu = self.painel.retangulosBotoesVitoria(self.escala, self.deslocamento)
+                        if rectJogar.collidepoint(evento.pos):
+                            self.inventario.itens.clear()
+                            self._iniciarFase(0)
+                        elif rectMenu.collidepoint(evento.pos):
+                            self._voltarAoMenu()
+                elif evento.type == pygame.KEYDOWN:
+                    if evento.key in controles["sair"]:
+                        self.rodando = False
+                    elif self.morto:
+                        if evento.key in controles["confirmar"]:
+                            self._reiniciarFase()
+                    elif self.vitoria:
+                        if evento.key in controles["confirmar"]:
+                            self.inventario.itens.clear()
+                            self._iniciarFase(0)
+                    elif self.estado == "jogando":
+                        if evento.key in controles["pular"]:
+                            self.jogador.pular(evento.key)
+                        elif evento.key in controles["usarCantil"] and hasattr(self.fase, "usarCantil"):
+                            self.fase.usarCantil(self.jogador)
+                        elif evento.key in controles["proximaFase"]:
+                            self._proximaFase()
+
+                if self.estado == "menu" and self.telaInicial.tratarEvento(evento, self.escala, self.deslocamento):
+                    self._iniciarFase(0)
 
     def _atualizar(self):
-        if self.morto:
+        if self.estado != "jogando" or self.morto or self.vitoria or self.menuDev.aberto:
             return
         self.jogador.lerTeclas(pygame.key.get_pressed())
         self.fase.atualizar(self.jogador)
         if self.jogador.vida <= 0:
             self.morto = True
-            pygame.mouse.set_visible(True)
+            self.painel.reiniciarMorte()
+            self._atualizarMouse()
+            return
+        if self.fase.concluida(self.jogador):
+            if self.indiceFase == len(ordemFases) - 1:
+                self.vitoria = True
+                self.painel.reiniciarVitoria()
+                self._atualizarMouse()
+                return
+            self._proximaFase()
 
     def _desenhar(self):
         self.tela.fill((0, 0, 0))
-        # desenha direto no tamanho final pra nao ficar borrado
-        self.fase.desenhar(self.tela, self.escala, self.deslocamento)
-        self.jogador.desenhar(self.tela, self.escala, self.deslocamento, self.fase.cameraX)
-        self.painel.desenhar(self.tela, self.escala, self.deslocamento, self.jogador)
-        if self.morto:
-            self._desenharTelaMorte()
+        #tudo é cortado na área visível, senão o cenário vaza pras bordas pretas
+        self.tela.set_clip(pygame.Rect(self.deslocamento, self.tamanhoVisivel))
+        if self.estado == "menu":
+            self.telaInicial.desenhar(self.tela, self.escala, self.deslocamento)
+        else:
+            # o jogador é desenhado em coordenadas do mundo, ent desconta a câmera
+            deslocamentoMundo = (self.deslocamento[0] - self.fase.camera * self.escala, self.deslocamento[1])
+
+            #desenha direto no tamanho final pra nao ficar borrado
+            self.fase.desenhar(self.tela, self.escala, self.deslocamento)
+            self.jogador.desenhar(self.tela, self.escala, deslocamentoMundo)
+            self.painel.desenhar(
+                self.tela, self.escala, self.deslocamento, self.jogador,
+                getattr(self.fase, "sobrevivencia", None),
+                fogosApagados=getattr(self.fase, "fogosApagados", None),
+                metaFogos=getattr(self.fase, "metaFogos", 15),
+            )
+            if self.morto:
+                self.painel.desenharMorte(self.tela, self.escala, self.deslocamento)
+            elif self.vitoria:
+                self.painel.desenharVitoria(self.tela, self.escala, self.deslocamento)
+        self.menuDev.desenhar(self.tela, self.escala, self.deslocamento)
+        self.tela.set_clip(None)
         pygame.display.flip()
-
-    def _desenharTelaMorte(self):
-        escurecer = pygame.Surface(self.tamanhoVisivel, pygame.SRCALPHA)
-        escurecer.fill((10, 6, 6, 175))
-        self.tela.blit(escurecer, self.deslocamento)
-
-        cx = self.deslocamento[0] + round((larguraTela / 2) * self.escala)
-        cy = self.deslocamento[1] + round((alturaTela / 2 - 36) * self.escala)
-
-        fonteTitulo = pygame.font.Font(None, max(24, round(76 * self.escala)))
-        texto = "Você Morreu!"
-        sombra = fonteTitulo.render(texto, True, (20, 6, 6))
-        titulo = fonteTitulo.render(texto, True, (240, 62, 68))
-        rectTitulo = titulo.get_rect(center=(cx, cy))
-        self.tela.blit(sombra, rectTitulo.move(max(2, round(3 * self.escala)), max(2, round(3 * self.escala))))
-        self.tela.blit(titulo, rectTitulo)
-
-        # Botão Tente Novamente
-        rectBotao = self._rectBotaoTentarNovamente()
-        mouseSobre = rectBotao.collidepoint(pygame.mouse.get_pos())
-        b = max(2, round(3 * self.escala))
-        corFundo = (58, 176, 86) if mouseSobre else (42, 138, 66)
-        corBrilho = (140, 228, 104) if mouseSobre else (96, 198, 92)
-
-        pygame.draw.rect(self.tela, (20, 14, 10), rectBotao)
-        pygame.draw.rect(self.tela, corFundo, rectBotao.inflate(-b * 2, -b * 2))
-        pygame.draw.rect(self.tela, corBrilho, (rectBotao.x + b, rectBotao.y + b, rectBotao.w - b * 2, max(2, round(4 * self.escala))))
-
-        fonteBotao = pygame.font.Font(None, max(16, round(30 * self.escala)))
-        rotulo = fonteBotao.render("Tente Novamente", True, (255, 250, 235))
-        self.tela.blit(rotulo, rotulo.get_rect(center=rectBotao.center))
