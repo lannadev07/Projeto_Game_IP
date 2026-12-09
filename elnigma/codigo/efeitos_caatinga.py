@@ -25,18 +25,55 @@ def _ponto(camada, x, y, cor):
 
 
 def _criarSurfaceNuvem(largura, sorteio):
-    """nuvem pronta (desenhada uma vez só) em pixel art simples"""
-    altura = max(8, largura // 3)
+    """nuvem pronta (desenhada uma vez só) no mesmo estilo das nuvens do fundo:
+    pixels em degraus, topo fofinho, luz em cima e sombra azulada embaixo"""
+    altura = max(12, int(largura * 0.8))
     superficie = pygame.Surface((largura, altura), pygame.SRCALPHA)
-    base = (238, 198, 156, 175)
-    topo = (255, 247, 226, 215)
-    pygame.draw.ellipse(superficie, base, (0, altura // 2, largura, altura // 2))
+    luz = (232, 242, 255)
+    corpo = (200, 224, 248)
+    meio = (176, 214, 248)
+    sombra = (160, 208, 248)
+    base = (146, 198, 240)
+
+    chao = altura - 3                         # linha plana de baixo da nuvem
+    # bolas de tamanhos diferentes formam o topo fofo (a do meio é a maior)
     bolhas = sorteio.randint(3, 5)
+    cx0 = largura * 0.2
+    passo = largura * 0.6 / max(1, bolhas - 1)
+    topo = [chao + 1] * largura
     for i in range(bolhas):
-        cx = int(largura * (i + 0.7) / (bolhas + 0.4))
-        raio = sorteio.randint(altura // 4, altura // 2)
-        pygame.draw.circle(superficie, topo, (cx, altura // 2 + 1), raio)
-    pygame.draw.rect(superficie, base, (2, altura - 3, largura - 4, 3))
+        centro = cx0 + passo * i
+        meio_pos = abs(i - (bolhas - 1) / 2) / max(1.0, (bolhas - 1) / 2)
+        raio = (altura * 0.62) * (1.0 - 0.5 * meio_pos) * sorteio.uniform(0.8, 1.05)
+        raio = min(raio, largura * 0.3)
+        for x in range(largura):
+            dx = x - centro
+            if abs(dx) < raio:
+                y = chao - math.sqrt(raio * raio - dx * dx) * 0.95
+                topo[x] = min(topo[x], int(y))
+    # pontinhas finas nas laterais, como a nuvem do fundo que se espalha no chão
+    for x in range(largura):
+        borda = min(x, largura - 1 - x)
+        if topo[x] > chao and borda < largura * 0.18:
+            topo[x] = chao - (1 if borda > 2 else 0)
+
+    for x in range(largura):
+        if topo[x] > chao:
+            continue
+        for y in range(topo[x], chao + 1):
+            fundo_dist = chao - y
+            prof = y - topo[x]
+            if prof <= 1:
+                cor = luz
+            elif fundo_dist <= 0:
+                cor = base
+            elif fundo_dist <= 2 + (x // 3) % 2:
+                cor = sombra
+            elif fundo_dist <= 4 + (x // 4) % 2:
+                cor = meio
+            else:
+                cor = corpo
+            superficie.set_at((x, y), (*cor, 255))
     return superficie
 
 
