@@ -9,6 +9,7 @@ from codigo.inventario import Inventario
 from codigo.jogador import Jogador
 from codigo.painel import Painel
 from codigo.tela_inicial import TelaInicial
+from codigo.introducao import executar_introducao
 
 #ordem das fases(atuais)
 ordemFases = (FaseCaatinga, FaseAmazonia)
@@ -131,8 +132,13 @@ class Jogo:
                     elif evento.key in controles["proximaFase"]:
                         self._proximaFase()
 
+    
             if self.estado == "menu" and self.telaInicial.tratarEvento(evento, self.escala, self.deslocamento):
+                executar_introducao(self.tela)
+                pygame.event.clear()   # descarta cliques/teclas que sobraram da introdução
                 self._iniciarFase(0)
+
+
 
     def _atualizar(self):
         if self.estado != "jogando" or self.morto:
