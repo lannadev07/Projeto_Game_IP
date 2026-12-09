@@ -6,7 +6,7 @@ class Sobrevivencia:
       vida zerar em 'tempoLimite' segundos (o cronômetro não aparece na tela)
     - com 100% de hidratação a vida para de cair"""
 
-    def __init__(self, tempoLimite=60):
+    def __init__(self, tempoLimite=20): #diminui mais o tempoLimite, mais rápido a vida cai
         self.hidratacao = 0.0
         self.perdaPorSegundo = 100 / tempoLimite
 
