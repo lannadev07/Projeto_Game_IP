@@ -11,6 +11,7 @@ from codigo.inventario import Inventario
 from codigo.jogador import Jogador
 from codigo.menu_dev import MenuDev
 from codigo.painel import Painel
+from codigo.introducao import executar_introducao
 from codigo.tela_inicial import TelaInicial
 
 #ordem das fases(atuais)
@@ -212,6 +213,8 @@ class Jogo:
                             self._proximaFase()
 
                 if self.estado == "menu" and self.telaInicial.tratarEvento(evento, self.escala, self.deslocamento):
+                    executar_introducao(self.tela)
+                    pygame.event.clear()
                     self._iniciarFase(0)
 
     def _atualizar(self):
