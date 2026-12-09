@@ -259,7 +259,7 @@ class Jogador(pygame.sprite.Sprite):
         """redimensiona os sprites pro tamanho da tela"""
         self.animador.definirEscala(escalaSprite * escala)
 
-    def desenhar(self, superficie, escala=1.0, deslocamento=(0, 0), cameraX=0.0):
+    def desenhar(self, superficie, escala=1.0, deslocamento=(0, 0), cameraX=0.0, *, escalaVisual=None):
         if self.invulneravelTempo > 0 and int(self.invulneravelTempo * 14) % 2 == 1:
             return
         espelhar = self._fatorVirada < 0
@@ -269,7 +269,7 @@ class Jogador(pygame.sprite.Sprite):
         if escalaX < 0.98:
             novaLargura = max(2, round(larguraAtual * escalaX))
             imagem = pygame.transform.scale(imagem, (novaLargura, imagem.get_height()))
-        escalaFinal = escalaSprite * escala
+        escalaFinal = escalaSprite * (escala if escalaVisual is None else escalaVisual)
         ancoraX = tamanhoSprite - ancoraSprite[0] if espelhar else ancoraSprite[0]
         x = deslocamento[0] + (self.rect.centerx - cameraX) * escala - (ancoraX * escalaFinal * escalaX)
         y = deslocamento[1] + self.rect.bottom * escala - ancoraSprite[1] * escalaFinal

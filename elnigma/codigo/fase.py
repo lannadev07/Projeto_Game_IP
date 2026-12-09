@@ -12,6 +12,7 @@ from codigo import terreno_caatinga
 from codigo.efeitos_caatinga import CenarioCaatinga
 from codigo.terreno_caatinga import Calango
 from codigo.sobrevivencia import Sobrevivencia
+from codigo.pampa import agua, audio, efeitos, perigos, plataformas, telas
 
 pastaRecursos = os.path.join(os.path.dirname(__file__), "..", "recursos")
 
@@ -1192,3 +1193,315 @@ def _criarPlataforma(largura, altura, escala):
         (round(4 * k), round(3 * k), larguraPx - round(8 * k), round(2 * k)),
     )
     return superficie
+
+
+pastaPampa = os.path.join(os.path.dirname(__file__), "pampa")
+caminhoFundoPampa = os.path.join(pastaPampa, "fundo.png")
+
+_audioPampaPronto = False
+
+
+class FasePampa:
+    """Física de enchente e plataformas para o jogador compartilhado."""
+
+    LARGURA = 800          # tamanho interno da cena (como era a janela do Pampa)
+    ALTURA = 450
+    LARGURA_FASE = 3000
+    FPS = 60
+
+    GRAVIDADE = 0.5
+    ESCALA_VISUAL = larguraTela / LARGURA
+
+    def __init__(self, jogador):
+        self.jogador = jogador
+        self.largura = self.LARGURA_FASE
+        self.altura = alturaTela
+        self.pontoInicial = (100, 300)
+        self.camera = 0
+
+        # os módulos do Pampa carregam arquivos por caminho relativo à pasta deles
+        pastaAnterior = os.getcwd()
+        os.chdir(pastaPampa)
+        try:
+            self._montar()
+        finally:
+            os.chdir(pastaAnterior)
+
+    def _montar(self):
+        global _audioPampaPronto
+        if not _audioPampaPronto:
+            audio.preparar()
+            audio.iniciar()
+            _audioPampaPronto = True
+
+        self._tela = pygame.Surface((self.LARGURA, self.ALTURA))
+
+        # Plano de fundo
+        fundo = pygame.image.load(caminhoFundoPampa).convert()
+        proporcao = self.ALTURA / fundo.get_height()
+        self._fundo = pygame.transform.scale(
+            fundo, (int(fundo.get_width() * proporcao), self.ALTURA)
+        )
+        self._larguraFundo = self._fundo.get_width()
+
+        # Plataformas e sistemas do jogo
+        self.plataformas = plataformas.criar_fase()
+        self.lago = agua.Agua()
+        self.chuva = agua.Chuva(self.LARGURA, self.ALTURA)
+        self.status = agua.Status()
+        self.perigos = perigos.Perigos(self.plataformas, self.LARGURA, self.LARGURA_FASE)
+        self.clima = efeitos.Clima(self.LARGURA, self.ALTURA)
+
+        self.chao_fim = next(
+            (p.rect.top for p in reversed(self.plataformas)
+             if p.tipo == "normal" and p.rect.right >= self.LARGURA_FASE - 200),
+            400,
+        )
+        self.meta = telas.Meta(self.LARGURA_FASE, self.chao_fim)
+        self.tela_final = telas.TelaFinal(self.LARGURA, self.ALTURA)
+
+        self.tecla_pulo = None
+        self.estava_na_agua = False
+        self.resto_x = 0.0
+        self.resto_y = 0.0
+        self.tempo_nado = 99
+        self.estado = "jogando"
+        self.frames_fase = 0
+        self._venceu = False
+
+        # teclas "já apertadas" (para detectar só o momento do aperto)
+        self._r_ant = True
+        self._reinicia_ant = True
+
+        audio.musica_iniciar()
+
+    @property
+    def oxigenio(self):
+        return self.status.oxigenio
+
+    def pararAudio(self):
+        audio.musica_parar()
+
+    def _plataforma_pisada(self):
+        """Devolve a plataforma em que o jogador está em pé (ou None)."""
+        for p in self.plataformas:
+            if (p.solida()
+                    and self.jogador.rect.bottom == p.rect.top
+                    and self.jogador.rect.right > p.rect.left
+                    and self.jogador.rect.left < p.rect.right):
+                return p
+        return None
+
+    def _calcularCamera(self):
+        camera_x = self.jogador.rect.centerx - self.LARGURA // 2
+        return max(0, min(camera_x, self.LARGURA_FASE - self.LARGURA))
+
+    def _desenharCena(self, camera_x):
+        tela = self._tela
+        # Fundo com paralaxe
+        deslocamento = -(camera_x * 0.3) % self._larguraFundo
+        tela.blit(self._fundo, (deslocamento - self._larguraFundo, 0))
+        tela.blit(self._fundo, (deslocamento, 0))
+
+        self.lago.desenhar_fundo(tela, camera_x)
+        self.perigos.desenhar_fundo(tela, camera_x)
+
+        for p in self.plataformas:
+            p.desenhar(tela, camera_x)
+
+        self.meta.desenhar(tela, camera_x, self.frames_fase)
+        self.perigos.desenhar_frente(tela, camera_x)
+        if not self.perigos.piscando():
+            self.jogador.desenhar(
+                tela, cameraX=camera_x, escalaVisual=1 / self.ESCALA_VISUAL,
+            )
+
+        self.lago.desenhar_frente(tela, camera_x)
+        self.clima.desenhar_chuva(tela)
+        self.clima.desenhar_escuridao(tela, (self.jogador.rect.centerx - camera_x, self.jogador.rect.centery))
+
+    def _encerrar(self):
+        self._desenharCena(self.camera)
+        self.estado = "fim"
+        self.pararAudio()
+        audio.tocar("vitoria")
+        self.tela_final.iniciar("vitoria", self._tela, self.frames_fase // self.FPS)
+
+    def registrarPulo(self, tecla):
+        self.tecla_pulo = tecla
+
+    def atualizar(self, jogador):
+        teclas = pygame.key.get_pressed()
+
+        pulo_segurando = teclas[pygame.K_SPACE] or teclas[pygame.K_UP] or teclas[pygame.K_w]
+        tecla_pulo = self.tecla_pulo
+        self.tecla_pulo = None
+        r_apertou = teclas[pygame.K_r] and not self._r_ant
+        tecla_reinicia = teclas[pygame.K_RETURN] or teclas[pygame.K_KP_ENTER] or teclas[pygame.K_SPACE]
+        reinicia_apertou = tecla_reinicia and not self._reinicia_ant
+        self._r_ant = teclas[pygame.K_r]
+        self._reinicia_ant = tecla_reinicia
+
+        if self.estado == "fim":
+            self.tela_final.atualizar()
+            if reinicia_apertou and self.tela_final.pode_reiniciar():
+                self._venceu = True
+            return
+
+        if r_apertou:                            # troca a fase da chuva
+            self.chuva.proxima_fase()
+
+        self.frames_fase += 1
+
+        # Chuva, nível da água e efeitos visuais de tempestade
+        self.chuva.atualizar(self.lago.nivel)
+        self.lago.atualizar(self.chuva.intensidade)
+        self.clima.atualizar(self.chuva.intensidade, self.lago.nivel)
+        if self.clima.trovao():
+            audio.tocar("trovao")
+        audio.musica_volume(audio.VOLUME_MUSICA * (1.0 - 0.55 * self.clima.tempestade))
+
+        estava_no_chao = jogador.noChao
+        jogador.noChao = self._plataforma_pisada() is not None
+        jogador._plataformas = [p.rect for p in self.plataformas if p.solida()]
+        jogador.lerTeclas(teclas)
+        corpo = jogador.rect
+        nadando = agua.na_agua(corpo, self.lago.nivel)
+        if nadando and not self.estava_na_agua:
+            audio.tocar("splash")
+        self.estava_na_agua = nadando
+
+        # Movimento horizontal (na água: mais lento e arrastado pela correnteza)
+        dx = jogador.velocidadeX
+        deslocamento_x = dx
+        if nadando:
+            deslocamento_x *= agua.AGUA_FATOR_VEL
+            deslocamento_x += perigos.forca_correnteza(self.chuva.intensidade)
+        deslocamento_x += self.resto_x
+        passo_x = int(deslocamento_x)
+        self.resto_x = deslocamento_x - passo_x
+
+        corpo.x += passo_x
+        # Colisão horizontal
+        for p in self.plataformas:
+            if p.solida() and corpo.colliderect(p.rect):
+                if passo_x > 0:
+                    corpo.right = p.rect.left
+                elif passo_x < 0:
+                    corpo.left = p.rect.right
+
+        # Anda apenas dentro do limite da fase
+        if corpo.left < 0:
+            corpo.left = 0
+        if corpo.right > self.LARGURA_FASE:
+            corpo.right = self.LARGURA_FASE
+
+        # Pulo (na água o botão vira nado: várias braçadas seguidas)
+        if nadando:
+            self.tempo_nado += 1
+            if ((tecla_pulo is not None and self.tempo_nado >= agua.NADO_MIN_APERTO)
+                    or (pulo_segurando and self.tempo_nado >= agua.NADO_MIN_SEGURAR)):
+                jogador.velocidadeY = min(jogador.velocidadeY, agua.impulso_de_nado(corpo, self.lago.nivel, jogador.noChao))
+                self.tempo_nado = 0
+                audio.tocar("nado")
+        elif tecla_pulo is not None:
+            pulos_antes = jogador.pulosRestantes
+            jogador.pular(tecla_pulo)
+            if jogador.pulosRestantes != pulos_antes:
+                audio.tocar("pulo")
+            corpo = jogador.rect
+
+        # Gravidade
+        if nadando:
+            jogador.velocidadeY = (jogador.velocidadeY + agua.AGUA_GRAVIDADE) * agua.AGUA_ATRITO
+            if jogador.velocidadeY > agua.AGUA_QUEDA_MAX:
+                jogador.velocidadeY = max(agua.AGUA_QUEDA_MAX, jogador.velocidadeY * agua.AGUA_ATRITO_ENTRADA)
+            passo = jogador.velocidadeY + self.resto_y          # o Rect só guarda pixels inteiros
+            mover = int(passo)
+            self.resto_y = passo - mover
+            corpo.y += mover
+        else:
+            self.resto_y = 0.0
+            jogador.velocidadeY += self.GRAVIDADE
+            corpo.y += jogador.velocidadeY
+
+        velocidade_queda = jogador.velocidadeY
+
+        # Colisão vertical: pousa ou bate a cabeça em algo no topo
+        for p in self.plataformas:
+            if p.solida() and corpo.colliderect(p.rect):
+                if jogador.velocidadeY > 0:          # caindo
+                    corpo.bottom = p.rect.top
+                    jogador.velocidadeY = 0
+                    self.resto_y = 0.0
+                elif jogador.velocidadeY < 0:        # subindo
+                    corpo.top = p.rect.bottom
+                    jogador.velocidadeY = 0
+                    self.resto_y = 0.0
+
+        # Em qual plataforma o jogador está pisando?
+        pisada = self._plataforma_pisada()
+        jogador.noChao = pisada is not None
+        if jogador.noChao:
+            jogador.velocidadeY = 0
+            jogador.pulosRestantes = 2
+
+        # Atualiza plataformas (afundar, sumir, voltar)
+        for p in self.plataformas:
+            desceu = p.atualizar(p is pisada, dx == 0, corpo)
+            if p is pisada:
+                corpo.y += desceu    # o jogador desce junto com a plataforma
+
+        jogador.posicao.update(corpo.topleft)
+        jogador._fatorVirada = float(jogador.direcao)
+
+        if nadando and not jogador.noChao:
+            if self.tempo_nado < 12:
+                jogador.animador.tocar("pulando")
+            else:
+                jogador.animador.tocar("andando" if dx else "parado")
+        else:
+            jogador._atualizarAnimacao(estava_no_chao, velocidade_queda)
+        corpo = jogador.rect
+        jogador.animador.atualizar(1000 / self.FPS)
+        jogador._atualizarStatus(1.0 / self.FPS)
+
+        self.status.vida = jogador.vida
+        if self.perigos.atualizar(corpo, self.status, self.lago, self.chuva):
+            audio.tocar("dano")
+        self.status.atualizar(agua.cabeca_submersa(corpo, self.lago.nivel))
+        jogador.vida = self.status.vida
+        self.camera = self._calcularCamera()
+
+        if corpo.top > self.ALTURA + 200:
+            jogador.vida = 0.0
+        if jogador.vida <= 0:
+            self.pararAudio()
+            audio.tocar("derrota")
+        elif self.meta.tocou(corpo):
+            self._encerrar()
+
+    def concluida(self, jogador):
+        """passa de fase: tocou na meta e apertou ENTER/ESPAÇO na tela de vitória"""
+        return self._venceu
+
+    def irParaFim(self, jogador):
+        """Posiciona o jogador perto da bandeira de chegada (atalho de teste)."""
+        jogador.rect.left = self.LARGURA_FASE - 220
+        jogador.rect.bottom = self.chao_fim
+        jogador.posicao.update(jogador.rect.topleft)
+        jogador.velocidadeY = 0
+        self.camera = self._calcularCamera()
+
+    def desenhar(self, superficie, escala=1.0, deslocamento=(0, 0)):
+        if self.estado == "fim":
+            self.tela_final.desenhar(self._tela)
+        else:
+            self._desenharCena(self._calcularCamera())
+
+        tamanho = (round(larguraTela * escala), round(alturaTela * escala))
+        if tamanho == self._tela.get_size():
+            quadro = self._tela
+        else:
+            quadro = pygame.transform.scale(self._tela, tamanho)
+        superficie.blit(quadro, deslocamento)

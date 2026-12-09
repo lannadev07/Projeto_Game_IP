@@ -35,7 +35,7 @@ controles = {
     "telaCheia": (pygame.K_F11,),
     "sair": (pygame.K_ESCAPE,),
     "confirmar": (pygame.K_RETURN, pygame.K_KP_ENTER),   # tela inicial
-    "proximaFase": (pygame.K_n,),                        # atalho pra testar as fases
+    "proximaFase": (),                        # atalho pra testar as fases
 }
 
 

@@ -1,12 +1,10 @@
-import os
-import subprocess
 import sys
 
 import pygame
 
 from codigo.coletaveis import tiposColetaveis
 from codigo.configuracoes import alturaTela, controles, iniciarTelaCheia, larguraTela, quadrosPorSegundo
-from codigo.fase import FaseAmazonia, FaseCaatinga
+from codigo.fase import FaseAmazonia, FaseCaatinga, FasePampa
 from codigo.inventario import Inventario
 from codigo.jogador import Jogador
 from codigo.menu_dev import MenuDev
@@ -15,7 +13,7 @@ from codigo.introducao import executar_introducao
 from codigo.tela_inicial import TelaInicial
 
 #ordem das fases(atuais)
-ordemFases = (FaseCaatinga, FaseAmazonia)
+ordemFases = (FaseCaatinga,FasePampa,FaseAmazonia)
 
 
 def _usarResolucaoReal():
@@ -58,8 +56,12 @@ class Jogo:
 
     #fases
     def _iniciarFase(self, indice):
+        if isinstance(self.fase, FasePampa):
+            self.fase.pararAudio()
         self.indiceFase = indice
-        self.fase = ordemFases[indice]()
+        classeFase = ordemFases[indice]
+        self.fase = classeFase(self.jogador) if classeFase is FasePampa else classeFase()
+        self._atualizarAreaVisivel()
         self.jogador.renascer(*self.fase.pontoInicial)   # (também enche a vida)
         self.estado = "jogando"
         self.morto = False
@@ -73,6 +75,8 @@ class Jogo:
 
     def _voltarAoMenu(self):
         self.inventario.itens.clear()
+        if isinstance(self.fase, FasePampa):
+            self.fase.pararAudio()
         self.fase = None
         self.estado = "menu"
         self.morto = False
@@ -86,22 +90,14 @@ class Jogo:
         self._iniciarFase((self.indiceFase + 1) % len(ordemFases))
 
     def _pularParaFase(self, numero, irParaFim=False):
-        if numero == 1:
-            self.inventario.itens.clear()
-            self._iniciarFase(0)
-            if irParaFim and hasattr(self.fase, "irParaFim"):
-                self.fase.irParaFim(self.jogador)
-        elif numero == 2:
-            self._executarFasePampa(irParaFim=irParaFim)
-        elif numero == 3:
-            self.inventario.itens.clear()
-            self._iniciarFase(1)
-            if irParaFim and hasattr(self.fase, "irParaFim"):
-                self.fase.irParaFim(self.jogador)
+        self.inventario.itens.clear()
+        self._iniciarFase(numero - 1)
+        if irParaFim and hasattr(self.fase, "irParaFim"):
+            self.fase.irParaFim(self.jogador)
 
     def _irParaSucessoBoss(self):
         self.inventario.itens.clear()
-        self._iniciarFase(1)
+        self._iniciarFase(2)
         if hasattr(self.fase, "irParaFim"):
             self.fase.irParaFim(self.jogador)
         if getattr(self.fase, "boss", None) is not None:
@@ -110,22 +106,6 @@ class Jogo:
         self.vitoria = True
         self.painel.reiniciarVitoria()
         self._atualizarMouse()
-
-    def _executarFasePampa(self, irParaFim=False):
-        caminhoPampa = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fase_pampa.py")
-        estavaEmTelaCheia = self.telaCheia
-        if estavaEmTelaCheia:
-            self.telaCheia = False
-            self._criarJanela()
-        try:
-            cmd = [sys.executable, caminhoPampa]
-            if irParaFim:
-                cmd.append("--fim")
-            subprocess.run(cmd, cwd=os.path.dirname(caminhoPampa))
-        finally:
-            if estavaEmTelaCheia:
-                self.telaCheia = True
-            self._criarJanela()
 
     # janela
     def _criarJanela(self):
@@ -148,7 +128,8 @@ class Jogo:
         self.deslocamento = ((larguraJanela - self.tamanhoVisivel[0]) // 2,
                              (alturaJanela - self.tamanhoVisivel[1]) // 2)
         if hasattr(self, "jogador"):
-            self.jogador.definirEscalaDesenho(self.escala)
+            escala_jogador = 1 / self.fase.ESCALA_VISUAL if isinstance(self.fase, FasePampa) else self.escala
+            self.jogador.definirEscalaDesenho(escala_jogador)
 
     def alternarTelaCheia(self):
         self.telaCheia = not self.telaCheia
@@ -206,7 +187,10 @@ class Jogo:
                             self._iniciarFase(0)
                     elif self.estado == "jogando":
                         if evento.key in controles["pular"]:
-                            self.jogador.pular(evento.key)
+                            if isinstance(self.fase, FasePampa):
+                                self.fase.registrarPulo(evento.key)
+                            else:
+                                self.jogador.pular(evento.key)
                         elif evento.key in controles["usarCantil"] and hasattr(self.fase, "usarCantil"):
                             self.fase.usarCantil(self.jogador)
                         elif evento.key in controles["proximaFase"]:
@@ -220,7 +204,8 @@ class Jogo:
     def _atualizar(self):
         if self.estado != "jogando" or self.morto or self.vitoria or self.menuDev.aberto:
             return
-        self.jogador.lerTeclas(pygame.key.get_pressed())
+        if not isinstance(self.fase, FasePampa):
+            self.jogador.lerTeclas(pygame.key.get_pressed())
         self.fase.atualizar(self.jogador)
         if self.jogador.vida <= 0:
             self.morto = True
@@ -247,10 +232,12 @@ class Jogo:
 
             #desenha direto no tamanho final pra nao ficar borrado
             self.fase.desenhar(self.tela, self.escala, self.deslocamento)
-            self.jogador.desenhar(self.tela, self.escala, deslocamentoMundo)
+            if not isinstance(self.fase, FasePampa):
+                self.jogador.desenhar(self.tela, self.escala, deslocamentoMundo)
             self.painel.desenhar(
                 self.tela, self.escala, self.deslocamento, self.jogador,
                 getattr(self.fase, "sobrevivencia", None),
+                oxigenio=getattr(self.fase, "oxigenio", None),
                 fogosApagados=getattr(self.fase, "fogosApagados", None),
                 metaFogos=getattr(self.fase, "metaFogos", 15),
             )
