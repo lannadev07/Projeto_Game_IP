@@ -8,7 +8,9 @@ from codigo.boss_tupa import ChuvaBolasFogo, TupaAcu, desenharAvisoBoss
 from codigo.coletaveis import Agua, Alimento, AguaCaatinga, KitPrimeirosSocorros, Particula, TextoFlutuante
 from codigo.configuracoes import alturaTela, larguraTela, quadrosPorSegundo
 from codigo.efeitos_amazonia import AnimaisTerrestres, CenarioAnimado, EntidadesPerigo
+from codigo import terreno_caatinga
 from codigo.efeitos_caatinga import CenarioCaatinga
+from codigo.terreno_caatinga import Calango
 from codigo.sobrevivencia import Sobrevivencia
 
 pastaRecursos = os.path.join(os.path.dirname(__file__), "..", "recursos")
@@ -773,15 +775,89 @@ def _criarQuadrosJatoAgua(escala):
 
 
 class FaseCaatinga:
-    """primeira fase: caatinga (estilo mario, com começo e fim)."""
+    """primeira fase: caatinga (estilo mario, com começo e fim).
 
-    comprimento = 4300
+    O chão e as plataformas agora são desenhados por código (terreno_caatinga.py),
+    no mesmo estilo da Amazônia, só que com as cores da Caatinga."""
+
+    comprimento = 5200
     alturaChao = 500
     danoCacto = 15
-    hitboxCacto = (24, 55)
-    posicoesCactos = (300, 730, 1000, 1850, 2200, 2380, 2800, 3040, 3200, 3500, 3830)
-    posicaoPorta = (4160, 436, 50, 64)
+    posicaoPorta = (5060, 436, 50, 64)
     usaEnergia = False
+
+    # tipo: (largura da imagem, altura da imagem, (largura, altura) da hitbox)
+    tiposCacto = {
+        "grande": (80, 120, (24, 55)),
+        "pequeno": (54, 82, (18, 40)),
+    }
+
+    # ilhas de chão (x inicial, x final). Os buracos entre elas matam, então os
+    # maiores têm pedras flutuantes no meio.
+    ilhasChao = (
+        (0, 640),
+        (740, 1320),
+        (1460, 1900),
+        (2060, 2720),
+        (2860, 3420),
+        (3560, 4180),
+        (4320, 5200),
+    )
+
+    # plataformas flutuantes (x, y do topo, largura)
+    # Os pares/trios deixam um cacto no meio: dá pra ir por cima ou pular por baixo.
+    plataformasDef = (
+        # entrada: pedra no buraco
+        (670, 450, 40),
+        # par de lajes com um cactinho no vão
+        (780, 400, 100),
+        (1070, 400, 100),
+        # pedra sobre o buraco
+        (1360, 440, 70),
+        # pedra sobre o buraco
+        (1945, 445, 70),
+        # escadinha
+        (2130, 410, 90),
+        (2250, 380, 90),
+        (2370, 355, 110),
+        # pedra sobre o buraco
+        (2755, 440, 70),
+        # laje larga com cacto em cima
+        (3180, 410, 200),
+        # pedra sobre o buraco
+        (3455, 440, 70),
+        # par alto: cacto pequeno passa por baixo
+        (3860, 360, 90),
+        (4040, 360, 90),
+        # pedra sobre o buraco
+        (4215, 440, 70),
+    )
+
+    # cactos (x do centro, tipo, y do chão onde ele nasce)
+    cactosDef = (
+        (400, "pequeno", 500),
+        (975, "pequeno", 500),          # no vão entre as duas lajes
+        (1590, "pequeno", 500),         # pareadinho
+        (1680, "pequeno", 500),
+        (2560, "grande", 500),
+        (2980, "pequeno", 500),
+        (3120, "grande", 500),
+        (3280, "pequeno", 410),         # em cima da laje larga
+        (3690, "pequeno", 500),         # pareadinho
+        (3775, "pequeno", 500),
+        (3995, "pequeno", 500),         # no vão do par alto
+        (4470, "grande", 500),
+        (4620, "pequeno", 500),
+        (4790, "grande", 500),
+    )
+
+    # calangos (x inicial, y do chão, x mínimo, x máximo). Ficam longe dos cactos.
+    calangosDef = (
+        (170, 500, 90, 330),
+        (860, 500, 770, 940),
+        (2150, 500, 2080, 2480),
+        (4880, 500, 4840, 5020),
+    )
 
     def __init__(self):
         self.largura = self.comprimento
@@ -792,40 +868,39 @@ class FaseCaatinga:
         self.cenario = CenarioCaatinga()
         self._tempo = 0.0
 
-        self._chao = [
-            pygame.Rect(0, 500, 400, 90),
-            pygame.Rect(480, 500, 300, 90),
-            pygame.Rect(850, 500, 350, 90),
-            pygame.Rect(1270, 500, 350, 90),
-            pygame.Rect(1700, 500, 300, 90),
-            pygame.Rect(2080, 500, 380, 90),
-            pygame.Rect(2540, 500, 300, 90),
-            pygame.Rect(2920, 500, 360, 90),
-            pygame.Rect(3360, 500, 300, 90),
-            pygame.Rect(3740, 500, 560, 90),
-        ]
-        self._flutuantes = [
-            pygame.Rect(540, 410, 120, 20),
-            pygame.Rect(1330, 410, 110, 20),
-            pygame.Rect(1500, 330, 110, 20),
-            pygame.Rect(2620, 410, 120, 20),
-        ]
+        self._chao = [pygame.Rect(x0, 500, x1 - x0, 90) for x0, x1 in self.ilhasChao]
+        self._flutuantes = [pygame.Rect(x, y, w, 20) for x, y, w in self.plataformasDef]
         self.plataformas = self._chao + self._flutuantes
 
-        larguraCacto, alturaCacto = self.hitboxCacto
-        self.cactos = [
-            pygame.Rect(x - larguraCacto // 2, self.alturaChao - alturaCacto, larguraCacto, alturaCacto)
-            for x in self.posicoesCactos
-        ]
+        self.cactos = []
+        self._cactoInfo = []
+        for x, tipo, yBase in self.cactosDef:
+            _, _, (larguraHit, alturaHit) = self.tiposCacto[tipo]
+            self.cactos.append(pygame.Rect(x - larguraHit // 2, yBase - alturaHit, larguraHit, alturaHit))
+            self._cactoInfo.append((x, tipo, yBase))
         self.porta = pygame.Rect(*self.posicaoPorta)
 
+        self.calangosEmCena = [
+            Calango(x, y, xMin, xMax, semente=i) for i, (x, y, xMin, xMax) in enumerate(self.calangosDef)
+        ]
+
+        # 5 garrafas (todas precisam ser pegas pra chegar a 100% de hidratação)
+        # e vários kits espalhados: a vida cai sozinha sem hidratação e ainda
+        # tem cacto e queda, então a fase tem que dar chance de se recuperar.
         self.coletaveis = pygame.sprite.Group(
             AguaCaatinga(240, 476),
-            AguaCaatinga(600, 386),
-            AguaCaatinga(1555, 306),
-            AguaCaatinga(2680, 386),
-            AguaCaatinga(3960, 476),
-            KitPrimeirosSocorros(4040, 476),
+            AguaCaatinga(1120, 376),
+            AguaCaatinga(2425, 331),
+            AguaCaatinga(3340, 386),
+            AguaCaatinga(4085, 336),
+            KitPrimeirosSocorros(1230, 476),
+            KitPrimeirosSocorros(1790, 476),
+            KitPrimeirosSocorros(2640, 476),
+            KitPrimeirosSocorros(3050, 476),
+            KitPrimeirosSocorros(3500, 416),    # na pedra sobre o buraco
+            KitPrimeirosSocorros(3900, 476),
+            KitPrimeirosSocorros(4460, 476),
+            KitPrimeirosSocorros(4950, 476),
         )
         self.efeitosColeta = pygame.sprite.Group()
         self._ganhoPorGarrafa = 100 / sum(1 for item in self.coletaveis if item.tipo == "agua")
@@ -835,15 +910,13 @@ class FaseCaatinga:
             self._fundoOriginal = _criarFundoContinuo(fundoCaatinga)
         except (pygame.error, FileNotFoundError):
             self._fundoOriginal = None
-        chao = pygame.image.load(caminhoChaoCaatinga).convert_alpha()
-        self._chaoOriginal = chao.subsurface(chao.get_bounding_rect(min_alpha=128)).copy()
         self._cactoOriginal = pygame.image.load(caminhoCacto).convert_alpha()
 
         self._escalaCache = None
         self._fundo = None
         self._imagensChao = []
         self._imagensFlutuantes = []
-        self._cacto = None
+        self._imagensCacto = {}
         self._portaFechada = None
         self._portaAberta = None
         self._imagensItens = {}
@@ -853,6 +926,9 @@ class FaseCaatinga:
         self._tempo += dt
         self.cenario.atualizar(dt)
         jogador.atualizar(self.plataformas, self.largura)
+
+        for calango in self.calangosEmCena:
+            calango.atualizar(dt, jogador.rect.centerx)
 
         if not self.usaEnergia:
             jogador.energia = jogador.energiaMax
@@ -910,14 +986,12 @@ class FaseCaatinga:
         if self._fundoOriginal:
             tamanho = (round(larguraTela * escala), round(alturaTela * escala))
             self._fundo = _escalarFundoContinuo(self._fundoOriginal, tamanho[0], tamanho[1])
-        self._imagensChao = [
-            pygame.transform.smoothscale(self._chaoOriginal, (round(p.w * escala), round(p.h * escala)))
-            for p in self._chao
-        ]
-        self._imagensFlutuantes = [_criarPlataforma(p.w, p.h, escala) for p in self._flutuantes]
-        self._cacto = pygame.transform.smoothscale(
-            self._cactoOriginal, (round(80 * escala), round(120 * escala))
-        )
+        self._imagensChao = [terreno_caatinga.criar_ilha_chao(p.w, escala, semente=p.x + 11) for p in self._chao]
+        self._imagensFlutuantes = [terreno_caatinga.criar_plataforma(p.w, p.h, escala, semente=p.x + p.y) for p in self._flutuantes]
+        self._imagensCacto = {}
+        for tipo, (w, h, _) in self.tiposCacto.items():
+            self._imagensCacto[tipo] = pygame.transform.smoothscale(
+                self._cactoOriginal, (round(w * escala), round(h * escala)))
         self._portaFechada = _criarPorta(self.porta.w, self.porta.h, escala, aberta=False)
         self._portaAberta = _criarPorta(self.porta.w, self.porta.h, escala, aberta=True)
         self._imagensItens = {}
@@ -946,23 +1020,23 @@ class FaseCaatinga:
             superficie.fill((240, 190, 120))
         self.cenario.desenharFundo(superficie, escala, deslocamento, camera)
 
-        for plataforma, imagem in zip(self._chao, self._imagensChao):
+        for plataforma, (imagem, folga) in zip(self._chao, self._imagensChao):
             x = plataforma.x - camera
             if x + plataforma.w > 0 and x < larguraTela:
-                posChao = (
-                    deslocamentoX + round(x * escala),
-                    deslocamentoY + round((plataforma.y - 25) * escala),
-                )
+                posChao = ( deslocamentoX + round(x * escala),deslocamentoY + round((plataforma.y - folga) *escala),)
                 superficie.blit(imagem, posChao)
 
-        for plataforma, imagem in zip(self._flutuantes, self._imagensFlutuantes):
+        for plataforma, (imagem, folga) in zip(self._flutuantes, self._imagensFlutuantes):
             x = plataforma.x - camera
             if x + plataforma.w > 0 and x < larguraTela:
                 posFlut = (
                     deslocamentoX + round(x * escala),
-                    deslocamentoY + round((plataforma.y - 4) * escala),
+                    deslocamentoY + round((plataforma.y - folga) * escala),
                 )
                 superficie.blit(imagem, posFlut)
+
+        for calango in self.calangosEmCena:
+            calango.desenhar(superficie, escala, deslocamento, camera, larguraTela)
 
         x = self.porta.x - camera
         if -100 < x < larguraTela:
@@ -973,14 +1047,13 @@ class FaseCaatinga:
             )
             superficie.blit(imagem, posPorta)
 
-        for cacto in self.cactos:
-            x = cacto.centerx - 30 - camera
-            if -60 < x < larguraTela:
-                posCacto = (
-                    deslocamentoX + round(x * escala),
-                    deslocamentoY + round((self.alturaChao - 110) * escala),
-                )
-                superficie.blit(self._cacto, posCacto)
+        for xCentro, tipo, yBase in self._cactoInfo:
+            w, h, _ = self.tiposCacto[tipo]
+            x = xCentro - w / 2 - camera
+            if -90 < x < larguraTela:
+                # o PNG tem uma folguinha embaixo: a base visível fica ~2px abaixo do chão
+                posCacto = (deslocamentoX + round(x * escala),deslocamentoY + round((yBase + 2 - 0.94 * h) *escala),)
+                superficie.blit(self._imagensCacto[tipo], posCacto)
 
         for item in self.coletaveis:
             xItem = item.rect.x - camera
