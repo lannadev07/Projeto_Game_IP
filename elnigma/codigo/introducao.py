@@ -26,8 +26,8 @@ FUNDOS_BIOMA = {
 }
 
 # Áudio (se não existir, a introdução roda sem som, sem dar erro)
-MUSICA_INTRO = os.path.join(PASTA_RECURSOS, "musica_intro.ogg")
-SOM_SLIDE = os.path.join(PASTA_RECURSOS, "som_slide.wav")
+MUSICA_INTRO = os.path.join(PASTA_RECURSOS, "sons", "musica_intro.ogg")
+SOM_SLIDE = os.path.join(PASTA_RECURSOS, "sons", "som_slide.wav")
 VOLUME_MUSICA = 0.5
 
 # Fonte: baixe a "Press Start 2P" ou "Silkscreen" no Google Fonts, renomeie para

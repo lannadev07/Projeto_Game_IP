@@ -3,16 +3,19 @@ import os
 import random
 import pygame
 
-# Caminhos absolutos baseados na localização deste arquivo (elnigma/codigo/coletaveis.py)
-_DIR_ATUAL = os.path.dirname(os.path.abspath(__file__))
-_RAIZ_PROJETO = os.path.abspath(os.path.join(_DIR_ATUAL, "..", ".."))
-PASTA_SONS = os.path.join(_RAIZ_PROJETO, "assets", "sounds")
+#Caminhos baseados na localização deste arquivo (elnigma/codigo/coletaveis.py)
+PASTA = os.path.dirname(os.path.abspath(__file__))  # elnigma/codigo
+RAIZ = os.path.dirname(PASTA)                       # elnigma
+PASTA_RECURSOS = os.path.join(RAIZ, "recursos")     # elnigma/recursos
 
-SOM_COLETA = "coletar_brilho.wav"
+#Sons
+PASTA_SONS = os.path.join(PASTA_RECURSOS, "sons")
+SOM_COLETA = os.path.join(PASTA_SONS, "coletar_brilho.wav")
 VOLUME_COLETA = 0.6
 
+#Imagens
 caminhoGarrafaCaatinga = os.path.join(
-    _DIR_ATUAL, "..", "recursos", "coletaveis_img", "agua_caatinga.png"
+    PASTA_RECURSOS, "coletaveis_img", "agua_caatinga.png"
 )
 
 
@@ -115,7 +118,7 @@ class Coletavel(pygame.sprite.Sprite):
             return Coletavel._somColeta
 
         Coletavel._somCarregado = True
-        caminho = os.path.join(PASTA_SONS, SOM_COLETA)
+        caminho = SOM_COLETA
         try:
             som = pygame.mixer.Sound(caminho)
             som.set_volume(VOLUME_COLETA)

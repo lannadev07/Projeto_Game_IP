@@ -12,7 +12,8 @@ from codigo import terreno_caatinga
 from codigo.efeitos_caatinga import CenarioCaatinga
 from codigo.terreno_caatinga import Calango
 from codigo.sobrevivencia_caatinga import Sobrevivencia
-from codigo.pampa import agua, audio, efeitos, perigos, plataformas, telas
+from codigo import audio
+from codigo.pampa import agua, efeitos, perigos, plataformas, telas
 
 pastaRecursos = os.path.join(os.path.dirname(__file__), "..", "recursos")
 
@@ -1198,7 +1199,7 @@ def _criarPlataforma(largura, altura, escala):
 pastaPampa = os.path.join(os.path.dirname(__file__), "pampa")
 caminhoFundoPampa = os.path.join(pastaPampa, "fundo.png")
 
-_audioPampaPronto = False
+
 
 
 class FasePampa:
@@ -1228,11 +1229,6 @@ class FasePampa:
             os.chdir(pastaAnterior)
 
     def _montar(self):
-        global _audioPampaPronto
-        if not _audioPampaPronto:
-            audio.preparar()
-            audio.iniciar()
-            _audioPampaPronto = True
 
         self._tela = pygame.Surface((self.LARGURA, self.ALTURA))
 
@@ -1273,14 +1269,11 @@ class FasePampa:
         self._r_ant = True
         self._reinicia_ant = True
 
-        audio.musica_iniciar()
 
     @property
     def oxigenio(self):
         return self.status.oxigenio
 
-    def pararAudio(self):
-        audio.musica_parar()
 
     def _plataforma_pisada(self):
         """Devolve a plataforma em que o jogador está em pé (ou None)."""
@@ -1323,7 +1316,6 @@ class FasePampa:
     def _encerrar(self):
         self._desenharCena(self.camera)
         self.estado = "fim"
-        self.pararAudio()
         audio.tocar("vitoria")
         self.tela_final.iniciar("vitoria", self._tela, self.frames_fase // self.FPS)
 
@@ -1405,10 +1397,7 @@ class FasePampa:
                 self.tempo_nado = 0
                 audio.tocar("nado")
         elif tecla_pulo is not None:
-            pulos_antes = jogador.pulosRestantes
             jogador.pular(tecla_pulo)
-            if jogador.pulosRestantes != pulos_antes:
-                audio.tocar("pulo")
             corpo = jogador.rect
 
         # Gravidade
@@ -1475,9 +1464,6 @@ class FasePampa:
 
         if corpo.top > self.ALTURA + 200:
             jogador.vida = 0.0
-        if jogador.vida <= 0:
-            self.pararAudio()
-            audio.tocar("derrota")
         elif self.meta.tocou(corpo):
             self._encerrar()
 

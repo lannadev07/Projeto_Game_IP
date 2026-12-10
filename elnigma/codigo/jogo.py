@@ -11,6 +11,7 @@ from codigo.menu_dev import MenuDev
 from codigo.painel import Painel
 from codigo.introducao import executar_introducao
 from codigo.tela_inicial import TelaInicial
+from codigo import audio
 
 #ordem das fases(atuais)
 ordemFases = (FaseCaatinga,FasePampa,FaseAmazonia)
@@ -29,7 +30,9 @@ def _usarResolucaoReal():
 class Jogo:
     def __init__(self):
         _usarResolucaoReal()
+        audio.preparar()
         pygame.init()
+        audio.iniciar()
         pygame.display.set_caption("ElNigma")
         self.relogio = pygame.time.Clock()
         self.rodando = True
@@ -53,17 +56,20 @@ class Jogo:
         self.jogador.definirEscalaDesenho(self.escala)
         self.indiceFase = 0
         self.fase = None
+        self.musicaIniciada = False
 
     #fases
     def _iniciarFase(self, indice):
-        if isinstance(self.fase, FasePampa):
-            self.fase.pararAudio()
+
         self.indiceFase = indice
         classeFase = ordemFases[indice]
         self.fase = classeFase(self.jogador) if classeFase is FasePampa else classeFase()
         self._atualizarAreaVisivel()
         self.jogador.renascer(*self.fase.pontoInicial)   # (também enche a vida)
         self.estado = "jogando"
+        if not self.musicaIniciada:
+            audio.musica_iniciar()
+            self.musicaIniciada = True
         self.morto = False
         self.vitoria = False
         self._atualizarMouse()
@@ -75,8 +81,6 @@ class Jogo:
 
     def _voltarAoMenu(self):
         self.inventario.itens.clear()
-        if isinstance(self.fase, FasePampa):
-            self.fase.pararAudio()
         self.fase = None
         self.estado = "menu"
         self.morto = False
@@ -208,6 +212,7 @@ class Jogo:
             self.jogador.lerTeclas(pygame.key.get_pressed())
         self.fase.atualizar(self.jogador)
         if self.jogador.vida <= 0:
+            audio.tocar("derrota")
             self.morto = True
             self.painel.reiniciarMorte()
             self._atualizarMouse()

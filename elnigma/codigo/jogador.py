@@ -1,5 +1,5 @@
 import pygame
-
+from codigo import audio
 from codigo.animacao import Animador, passadaPx
 from codigo.configuracoes import (ancoraSprite, escalaSprite, gravidade, quadrosPorSegundo, tamanhoJogadorAgachado,
                                   tamanhoJogadorEmPe, tamanhoSprite, teclaPressionada, velocidadeAgachado,
@@ -70,25 +70,30 @@ class Jogador(pygame.sprite.Sprite):
     def pular(self, tecla=None):
         if self.noChao:
             if self.agachado and not self._definirAgachado(False):
-                return   # tem teto, nao pula
+                return
             self.velocidadeY = velocidadePulo
             self.noChao = False
             self.pulou = True
             self.pulosRestantes = 1
             self.energia = max(0.0, self.energia - 3.5)
             self.animador.tocar("pulando", reiniciar=True, inicio=1)
+            audio.tocar("pulo")
+
         elif self.pulosRestantes > 0 and tecla in (pygame.K_w, pygame.K_SPACE):
             self.velocidadeY = velocidadePulo
             self.pulou = True
             self.pulosRestantes = 0
             self.energia = max(0.0, self.energia - 3.5)
             self.animador.tocar("pulando", reiniciar=True, inicio=1)
+            audio.tocar("pulo")
 
     def sofrerDano(self, quantidade):
         if self.invulneravelTempo > 0:
             return False
+
         self.vida = max(0.0, self.vida - quantidade)
         self.invulneravelTempo = 0.9
+        audio.tocar("dano")
         return True
 
     def renascer(self, x, y):
