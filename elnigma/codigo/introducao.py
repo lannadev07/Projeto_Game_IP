@@ -30,10 +30,10 @@ MUSICA_INTRO = os.path.join(PASTA_RECURSOS, "musica_intro.ogg")
 SOM_SLIDE = os.path.join(PASTA_RECURSOS, "som_slide.wav")
 VOLUME_MUSICA = 0.5
 
-# Fonte: se existir o arquivo abaixo, ele é usado (basta colocar um .ttf lá).
-# Senão, usa a primeira fonte da lista que existir no computador.
+# Fonte: baixe a "Press Start 2P" ou "Silkscreen" no Google Fonts, renomeie para
+# "fonte_intro.ttf" e coloque na pasta "elnigma/recursos/" para ficar pixel art grossa!
 FONTE_ARQUIVO = os.path.join(PASTA_RECURSOS, "fonte_intro.ttf")
-FONTES_SISTEMA = "georgia,palatinolinotype,cambria,timesnewroman,dejavuserif"
+FONTES_SISTEMA = "pressstart2p,vt323,fixedsys,terminal,couriernew,dejavusansmono,monospace"
 VOLUME_SOM_SLIDE = 0.6
 
 # ---------------------------------------------------------------
@@ -52,9 +52,9 @@ SLIDES = [
 ]
 
 CORES_BIOMA = {
-    "CAATINGA": (214, 150, 60),
-    "PAMPA": (90, 160, 210),
-    "AMAZÔNIA": (46, 160, 67),
+    "CAATINGA": (255, 200, 40),
+    "PAMPA": (90, 190, 255),
+    "AMAZÔNIA": (70, 220, 100),
 }
 COR_PADRAO = (200, 200, 200)
 
@@ -119,6 +119,31 @@ def _carregar_fundo(caminho, tamanho, avisar=True):
         if avisar:
             print(f"[introducao] não consegui carregar '{caminho}': {erro}")
         return None
+
+
+# ---------------------------------------------------------------
+# RENDERIZAÇÃO DE TEXTO PIXEL ART ESTILO ARCADE (COM SOMBRA DURA)
+# ---------------------------------------------------------------
+def _renderizar_pixel_arcade(fonte, texto, cor_principal, cor_sombra, deslocamento=3):
+    """Cria uma superfície com sombra pixelada deslocada para a direita."""
+    if not texto:
+        return pygame.Surface((1, 1), pygame.SRCALPHA)
+
+    surf_frente = fonte.render(texto, False, cor_principal)
+    surf_sombra = fonte.render(texto, False, cor_sombra)
+
+    w, h = surf_frente.get_size()
+    resultado = pygame.Surface((w + deslocamento, h + deslocamento), pygame.SRCALPHA)
+
+    resultado.blit(surf_sombra, (deslocamento, 1))
+    resultado.blit(surf_sombra, (deslocamento, deslocamento))
+    resultado.blit(surf_frente, (0, 0))
+    return resultado
+
+
+def _escurecer_cor(cor, fator=0.45):
+    """Gera automaticamente a cor da sombra 3D a partir da cor principal."""
+    return tuple(max(0, int(c * fator)) for c in cor)
 
 
 # ---------------------------------------------------------------
@@ -283,12 +308,13 @@ def _gerar_fundo(bioma, tamanho):
     return _cenario_neutro(w, h, rng)
 
 
-def _criar_fonte(tamanho, negrito=False):
+def _criar_fonte(tamanho, negrito=True):
     if os.path.exists(FONTE_ARQUIVO):
         try:
             return pygame.font.Font(FONTE_ARQUIVO, tamanho)
         except (pygame.error, OSError) as erro:
             print(f"[introducao] fonte '{FONTE_ARQUIVO}' inválida: {erro}")
+    # negrito=True ajuda a deixar a fonte do sistema mais grossa caso não tenha o .ttf
     return pygame.font.SysFont(FONTES_SISTEMA, tamanho, bold=negrito)
 
 
@@ -317,9 +343,10 @@ def executar_introducao(tela, fundo_path=FUNDO_PADRAO):
     largura, altura = tela.get_size()
     tamanho_fundo = (largura + MARGEM_FUNDO * 2, altura + MARGEM_FUNDO * 2)
 
-    fonte = _criar_fonte(36)
-    fonte_bioma = _criar_fonte(58, negrito=True)
-    fonte_dica = _criar_fonte(20)
+    # Tamanhos maiores para boa leitura
+    fonte = _criar_fonte(32, negrito=True)
+    fonte_bioma = _criar_fonte(54, negrito=True)
+    fonte_dica = _criar_fonte(18, negrito=True)
 
     # cenários desenhados pelo código (gerados uma vez, antes de começar)
     fundo_padrao = _gerar_fundo(None, tamanho_fundo)
@@ -337,8 +364,8 @@ def executar_introducao(tela, fundo_path=FUNDO_PADRAO):
     escurecer.fill((0, 0, 0))
     escurecer.set_alpha(ESCURECIMENTO)
 
-    dica = fonte_dica.render(
-        "ESPAÇO para continuar  |  ESC para pular", True, (160, 160, 160)
+    dica = _renderizar_pixel_arcade(
+        fonte_dica, "ESPAÇO para continuar  |  ESC para pular", (220, 220, 220), (30, 30, 40), deslocamento=2
     )
 
     particulas = [Particula(largura, altura) for _ in range(QTD_PARTICULAS)]
@@ -354,12 +381,15 @@ def executar_introducao(tela, fundo_path=FUNDO_PADRAO):
             cor_bioma = CORES_BIOMA.get(bioma, COR_PADRAO)
             tremer = bioma in BIOMAS_COM_TREMOR
 
-            linhas = _quebrar_linhas(texto, fonte, largura - 160)
+            linhas = _quebrar_linhas(texto, fonte, largura - 140)
             total_letras = sum(len(l) for l in linhas)
 
             titulo = None
             if bioma:
-                titulo = fonte_bioma.render(bioma, True, cor_bioma)
+                cor_sombra_titulo = (195, 75, 15) if bioma == "CAATINGA" else _escurecer_cor(cor_bioma, 0.45)
+                titulo = _renderizar_pixel_arcade(
+                    fonte_bioma, bioma, cor_bioma, cor_sombra_titulo, deslocamento=5
+                )
 
             alpha = 0
             estado = "entrada"  # entrada -> espera -> saida
@@ -422,31 +452,33 @@ def executar_introducao(tela, fundo_path=FUNDO_PADRAO):
                     p.atualizar()
                     p.desenhar(tela, cor_bioma)
 
-                altura_texto = len(linhas) * 50
+                espaco_linha = 52
+                altura_texto = len(linhas) * espaco_linha
                 y = altura // 2 - altura_texto // 2
 
                 if titulo:
                     titulo.set_alpha(alpha)
-                    tela.blit(titulo, (largura // 2 - titulo.get_width() // 2, y - 90))
-                    linha_deco = pygame.Surface((titulo.get_width() + 40, 3))
+                    tela.blit(titulo, (largura // 2 - titulo.get_width() // 2, y - 95))
+                    linha_deco = pygame.Surface((titulo.get_width() + 40, 4))
                     linha_deco.fill(cor_bioma)
                     linha_deco.set_alpha(alpha)
                     tela.blit(linha_deco, (largura // 2 - linha_deco.get_width() // 2, y - 30))
 
-                # máquina de escrever (largura medida na linha inteira
-                # para o texto não "pular" enquanto digita)
+                # máquina de escrever: texto BRANCO com sombra escura
                 restante = letras
                 for i, linha_txt in enumerate(linhas):
                     parte = linha_txt[:max(0, restante)]
                     restante -= len(linha_txt)
                     if not parte:
                         continue
-                    s = fonte.render(parte, True, (255, 255, 255))
+                    s = _renderizar_pixel_arcade(
+                        fonte, parte, (255, 255, 255), (40, 55, 85), deslocamento=3
+                    )
                     s.set_alpha(alpha)
                     x = largura // 2 - fonte.size(linha_txt)[0] // 2
-                    tela.blit(s, (x, y + i * 50))
+                    tela.blit(s, (x, y + i * espaco_linha))
 
-                tela.blit(dica, (largura // 2 - dica.get_width() // 2, altura - 40))
+                tela.blit(dica, (largura // 2 - dica.get_width() // 2, altura - 45))
 
                 pygame.display.flip()
                 relogio.tick(60)
