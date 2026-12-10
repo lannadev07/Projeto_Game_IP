@@ -11,7 +11,7 @@ from codigo.efeitos_amazonia import AnimaisTerrestres, CenarioAnimado, Entidades
 from codigo import terreno_caatinga
 from codigo.efeitos_caatinga import CenarioCaatinga
 from codigo.terreno_caatinga import Calango
-from codigo.sobrevivencia import Sobrevivencia
+from codigo.sobrevivencia_caatinga import Sobrevivencia
 from codigo.pampa import agua, audio, efeitos, perigos, plataformas, telas
 
 pastaRecursos = os.path.join(os.path.dirname(__file__), "..", "recursos")
