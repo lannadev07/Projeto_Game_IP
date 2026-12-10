@@ -189,6 +189,14 @@ class Jogo:
                         if evento.key in controles["confirmar"]:
                             self.inventario.itens.clear()
                             self._iniciarFase(0)
+
+                    elif (
+                        isinstance(self.fase, (FaseCaatinga, FasePampa))
+                        and self.fase.estado == "fim"
+                    ):
+                        if evento.key in controles["confirmar"]:
+                            pass
+
                     elif self.estado == "jogando":
                         if evento.key in controles["pular"]:
                             if isinstance(self.fase, FasePampa):

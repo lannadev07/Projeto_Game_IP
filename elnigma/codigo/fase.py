@@ -13,7 +13,8 @@ from codigo.efeitos_caatinga import CenarioCaatinga
 from codigo.terreno_caatinga import Calango
 from codigo.sobrevivencia_caatinga import Sobrevivencia
 from codigo import audio
-from codigo.pampa import agua, efeitos, perigos, plataformas, telas
+from codigo import telas
+from codigo.pampa import agua, efeitos, perigos, plataformas
 
 pastaRecursos = os.path.join(os.path.dirname(__file__), "..", "recursos")
 
@@ -869,6 +870,11 @@ class FaseCaatinga:
         self.sobrevivencia = Sobrevivencia()
         self.cenario = CenarioCaatinga()
         self._tempo = 0.0
+        self.frames_fase = 0
+        self.estado = "jogando"
+        self._venceu = False
+        self.tela_final = telas.TelaFinal(larguraTela, alturaTela)
+        self._reinicia_ant = True
 
         self._chao = [pygame.Rect(x0, 500, x1 - x0, 90) for x0, x1 in self.ilhasChao]
         self._flutuantes = [pygame.Rect(x, y, w, 20) for x, y, w in self.plataformasDef]
@@ -924,7 +930,28 @@ class FaseCaatinga:
         self._imagensItens = {}
 
     def atualizar(self, jogador):
+        
+        teclas = pygame.key.get_pressed()
+
+        tecla_reinicia = (
+            teclas[pygame.K_RETURN]
+            or teclas[pygame.K_KP_ENTER]
+            or teclas[pygame.K_SPACE]
+        )
+
+        reinicia_apertou = tecla_reinicia and not self._reinicia_ant
+        self._reinicia_ant = tecla_reinicia
+
+        if self.estado == "fim":
+            self.tela_final.atualizar()
+
+            if reinicia_apertou and self.tela_final.pode_reiniciar():
+                self._venceu = True
+
+            return
+        
         dt = 1 / quadrosPorSegundo
+        self.frames_fase += 1
         self._tempo += dt
         self.cenario.atualizar(dt)
         jogador.atualizar(self.plataformas, self.largura)
@@ -953,12 +980,13 @@ class FaseCaatinga:
                 item.aplicar(jogador, self.efeitosColeta)
                 if item.tipo == "agua":
                     restantes = sum(
-                        1 for outro in self.coletaveis if outro.tipo == "agua" and not outro.coletado
+                        1 for outro in self.coletaveis
+                        if outro.tipo == "agua" and not outro.coletado
                     )
-                    self.sobrevivencia.beberAgua(self._ganhoPorGarrafa, ultima=restantes == 0)
+                    self.sobrevivencia.beberAgua(self._ganhoPorGarrafa,ultima=restantes == 0)
 
         self.sobrevivencia.atualizar(jogador, dt)
-        self.camera = max(0, min(jogador.rect.centerx - larguraTela // 2, self.comprimento - larguraTela))
+        self.camera = max( 0,min(jogador.rect.centerx - larguraTela // 2,self.comprimento - larguraTela))
 
     @staticmethod
     def _empurrar(jogador, cacto):
@@ -973,10 +1001,21 @@ class FaseCaatinga:
         jogador.pulou = True
         jogador.animador.tocar("pulando", reiniciar=True, inicio=1)
 
-    def concluida(self, jogador):
-        """passa de fase: 100% de hidratação (porta liberada) e chegou na porta"""
-        return self.sobrevivencia.hidratado and jogador.rect.colliderect(self.porta)
+    def _encerrar(self):
+        quadro = pygame.Surface((larguraTela, alturaTela))
+        self.estado = "jogando"
+        self.desenhar(quadro)
+        self.estado = "fim"
+        audio.tocar("vitoria")
+        self.tela_final.iniciar("vitoria",quadro,self.frames_fase // quadrosPorSegundo)
 
+    def concluida(self, jogador):
+        """Avança para o Pampa somente após confirmar a tela de vitória."""
+        if (self.estado == "jogando"and self.sobrevivencia.hidratado
+            and jogador.rect.colliderect(self.porta)):
+            self._encerrar()
+        return self._venceu
+    
     def irParaFim(self, jogador):
         """Libera a saída da Caatinga e posiciona o jogador diante da porta."""
         self.sobrevivencia.hidratacao = 100.0
@@ -1008,6 +1047,16 @@ class FaseCaatinga:
         return self._imagensItens[chave]
 
     def desenhar(self, superficie, escala=1.0, deslocamento=(0, 0)):
+        if self.estado == "fim":
+            quadro = pygame.Surface((larguraTela, alturaTela))
+            self.tela_final.desenhar(quadro)
+
+            tamanho = (round(larguraTela * escala), round(alturaTela * escala))
+            quadro = pygame.transform.scale(quadro, tamanho)
+
+            superficie.blit(quadro, deslocamento)
+            return
+        
         if escala != self._escalaCache:
             self._refazerCache(escala)
         deslocamentoX, deslocamentoY = deslocamento
