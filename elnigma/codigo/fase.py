@@ -14,7 +14,8 @@ from codigo.terreno_caatinga import Calango
 from codigo.sobrevivencia_caatinga import Sobrevivencia
 from codigo import audio
 from codigo import telas
-from codigo.pampa import agua, efeitos, perigos, plataformas
+from codigo.pampa import agua, efeitos, perigos
+from codigo import plataformas
 
 pastaRecursos = os.path.join(os.path.dirname(__file__), "..", "recursos")
 
@@ -930,7 +931,7 @@ class FaseCaatinga:
         self._imagensItens = {}
 
     def atualizar(self, jogador):
-        
+
         teclas = pygame.key.get_pressed()
 
         tecla_reinicia = (
