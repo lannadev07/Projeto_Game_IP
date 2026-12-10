@@ -1,6 +1,8 @@
 import pygame
 import random
 
+from codigo.pampa import terreno_pampa   # visual em pixel art (estilo Amazônia) de cada tipo de plataforma
+
 #Plataformas do Pampa: troncos, solo encharcado, pisos falsos, árvores caídas
 
 #Tempos
@@ -9,16 +11,6 @@ TEMPO_ENCHARCADO = 20    #Solo encharcado começa a afundar 0,3 s depois de pisa
 TEMPO_AFUNDANDO = 60     #Quanto tempo a plataforma leva afundando
 VEL_AFUNDAR = 2          #Pixels por frame
 TEMPO_VOLTAR = 180       #Após sumir, retorna em 3 s
-
-TERRA = (110, 70, 40)
-PLATAFORMA = (90, 160, 60)
-FALSO_TOPO = (115, 170, 75)      #mais claro que a grama normal para ser identificável
-TRONCO = (125, 85, 45)
-TRONCO_ESCURO = (80, 52, 28)
-LAMA = (85, 65, 45)
-LAMA_TOPO = (105, 115, 60)
-ARVORE = (95, 65, 35)
-ARVORE_ESCURO = (60, 40, 22)
 
 class Plataforma:  #tipos de plataforma
     """
@@ -36,6 +28,9 @@ class Plataforma:  #tipos de plataforma
         self.tipo = tipo
         self.estado = "parada"   # parada, afundando ou sumida
         self.timer = 0
+        # a imagem em pixel art é feita uma vez só (a "semente" deixa cada uma diferente)
+        self.imagem, self.folga = terreno_pampa.criar_imagem(
+            tipo, largura, altura, semente=x * 7 + y)
 
     def solida(self):
         return self.tipo != "falso" and self.estado != "sumida"
@@ -92,32 +87,15 @@ class Plataforma:  #tipos de plataforma
         if self.estado == "sumida":
             return
 
-        r = pygame.Rect(self.rect.x - camera_x, self.rect.y, self.rect.width, self.rect.height)
+        x = self.rect.x - camera_x
+        if x + self.rect.width < 0 or x > tela.get_width():
+            return                                   # fora da tela, nem desenha
+        y = self.rect.y
 
-        if self.tipo == "tronco":
-            #Treme um pouco quando o jogador fica parado nele
-            if self.estado == "parada" and self.timer > 0:
-                r.y += random.randint(-1, 1)
-            pygame.draw.rect(tela, TRONCO, r, border_radius=8)
-            pygame.draw.rect(tela, TRONCO_ESCURO, r, 2, border_radius=8)
+        if self.tipo == "tronco" and self.estado == "parada" and self.timer > 0:
+            y += random.randint(-1, 1)               #Treme um pouco quando o jogador fica parado nele
 
-        elif self.tipo == "encharcado":
-            pygame.draw.rect(tela, LAMA, r)
-            pygame.draw.rect(tela, LAMA_TOPO, (r.x, r.y, r.width, 6))
-
-        elif self.tipo == "arvore":
-            pygame.draw.rect(tela, ARVORE, r)
-            for y in range(r.y + 20, r.bottom, 30):
-                pygame.draw.line(tela, ARVORE_ESCURO, (r.x, y), (r.right, y), 2)
-            pygame.draw.rect(tela, ARVORE_ESCURO, r, 3)
-
-        elif self.tipo == "falso":
-            pygame.draw.rect(tela, TERRA, r)
-            pygame.draw.rect(tela, FALSO_TOPO, (r.x, r.y, r.width, 8))
-
-        else:  #Plataforma normal
-            pygame.draw.rect(tela, TERRA, r)
-            pygame.draw.rect(tela, PLATAFORMA, (r.x, r.y, r.width, 8))
+        tela.blit(self.imagem, (x, y - self.folga))
 
 
 def criar_fase():
