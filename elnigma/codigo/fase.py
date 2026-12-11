@@ -14,10 +14,9 @@ from codigo.caatinga.terreno_caatinga import Calango
 from codigo.caatinga.sobrevivencia_caatinga import Sobrevivencia
 from codigo import audio
 from codigo import telas
-from codigo.pampa import perigos_pampa
-from codigo import agua
+from codigo.pampa import perigos_pampa, agua_pampa
 from codigo.pampa import efeitos_pampa
-from codigo import plataformas
+from codigo.pampa import plataformas_pampa
 
 pastaRecursos = os.path.join(os.path.dirname(__file__), "..", "recursos")
 
@@ -1299,10 +1298,10 @@ class FasePampa:
         self._larguraFundo = self._fundo.get_width()
 
         # Plataformas e sistemas do jogo
-        self.plataformas = plataformas.criar_fase()
-        self.lago = agua.Agua()
-        self.chuva = agua.Chuva(self.LARGURA, self.ALTURA)
-        self.status = agua.Status()
+        self.plataformas = plataformas_pampa.criar_fase()
+        self.lago = agua_pampa.Agua()
+        self.chuva = agua_pampa.Chuva(self.LARGURA, self.ALTURA)
+        self.status = agua_pampa.Status()
         self.perigos = perigos_pampa.Perigos(self.plataformas, self.LARGURA, self.LARGURA_FASE)
         self.clima = efeitos_pampa.Clima(self.LARGURA, self.ALTURA)
 
@@ -1416,7 +1415,7 @@ class FasePampa:
         jogador._plataformas = [p.rect for p in self.plataformas if p.solida()]
         jogador.lerTeclas(teclas)
         corpo = jogador.rect
-        nadando = agua.na_agua(corpo, self.lago.nivel)
+        nadando = agua_pampa.na_agua(corpo, self.lago.nivel)
         if nadando and not self.estava_na_agua:
             audio.tocar("splash")
         self.estava_na_agua = nadando
@@ -1425,7 +1424,7 @@ class FasePampa:
         dx = jogador.velocidadeX
         deslocamento_x = dx
         if nadando:
-            deslocamento_x *= agua.AGUA_FATOR_VEL
+            deslocamento_x *= agua_pampa.AGUA_FATOR_VEL
             deslocamento_x += perigos_pampa.forca_correnteza(self.chuva.intensidade)
         deslocamento_x += self.resto_x
         passo_x = int(deslocamento_x)
@@ -1449,9 +1448,9 @@ class FasePampa:
         # Pulo (na água o botão vira nado: várias braçadas seguidas)
         if nadando:
             self.tempo_nado += 1
-            if ((tecla_pulo is not None and self.tempo_nado >= agua.NADO_MIN_APERTO)
-                    or (pulo_segurando and self.tempo_nado >= agua.NADO_MIN_SEGURAR)):
-                jogador.velocidadeY = min(jogador.velocidadeY, agua.impulso_de_nado(corpo, self.lago.nivel, jogador.noChao))
+            if ((tecla_pulo is not None and self.tempo_nado >= agua_pampa.NADO_MIN_APERTO)
+                    or (pulo_segurando and self.tempo_nado >= agua_pampa.NADO_MIN_SEGURAR)):
+                jogador.velocidadeY = min(jogador.velocidadeY, agua_pampa.impulso_de_nado(corpo, self.lago.nivel, jogador.noChao))
                 self.tempo_nado = 0
                 audio.tocar("nado")
         elif tecla_pulo is not None:
@@ -1460,9 +1459,9 @@ class FasePampa:
 
         # Gravidade
         if nadando:
-            jogador.velocidadeY = (jogador.velocidadeY + agua.AGUA_GRAVIDADE) * agua.AGUA_ATRITO
-            if jogador.velocidadeY > agua.AGUA_QUEDA_MAX:
-                jogador.velocidadeY = max(agua.AGUA_QUEDA_MAX, jogador.velocidadeY * agua.AGUA_ATRITO_ENTRADA)
+            jogador.velocidadeY = (jogador.velocidadeY + agua_pampa.AGUA_GRAVIDADE) * agua_pampa.AGUA_ATRITO
+            if jogador.velocidadeY > agua_pampa.AGUA_QUEDA_MAX:
+                jogador.velocidadeY = max(agua_pampa.AGUA_QUEDA_MAX, jogador.velocidadeY * agua_pampa.AGUA_ATRITO_ENTRADA)
             passo = jogador.velocidadeY + self.resto_y          # o Rect só guarda pixels inteiros
             mover = int(passo)
             self.resto_y = passo - mover
@@ -1516,7 +1515,7 @@ class FasePampa:
         self.status.vida = jogador.vida
         if self.perigos.atualizar(corpo, self.status, self.lago, self.chuva):
             audio.tocar("dano")
-        self.status.atualizar(agua.cabeca_submersa(corpo, self.lago.nivel))
+        self.status.atualizar(agua_pampa.cabeca_submersa(corpo, self.lago.nivel))
         jogador.vida = self.status.vida
         self.camera = self._calcularCamera()
 
