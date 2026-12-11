@@ -8,10 +8,10 @@ from codigo.boss_tupa import ChuvaBolasFogo, TupaAcu, desenharAvisoBoss
 from codigo.coletaveis import Agua, Alimento, AguaCaatinga, KitPrimeirosSocorros, Particula, TextoFlutuante
 from codigo.configuracoes import alturaTela, larguraTela, quadrosPorSegundo
 from codigo.efeitos_amazonia import AnimaisTerrestres, CenarioAnimado, EntidadesPerigo
-from codigo import terreno_caatinga
-from codigo.efeitos_caatinga import CenarioCaatinga
-from codigo.terreno_caatinga import Calango
-from codigo.sobrevivencia_caatinga import Sobrevivencia
+from codigo.caatinga import terreno_caatinga
+from codigo.caatinga.efeitos_caatinga import CenarioCaatinga
+from codigo.caatinga.terreno_caatinga import Calango
+from codigo.caatinga.sobrevivencia_caatinga import Sobrevivencia
 from codigo import audio
 from codigo import telas
 from codigo.pampa import perigos_pampa
