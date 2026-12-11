@@ -16,7 +16,7 @@ from codigo import audio
 from codigo import telas
 from codigo.pampa import perigos_pampa
 from codigo import agua
-from elnigma.codigo import efeitos_pampa
+from codigo.pampa import efeitos_pampa
 from codigo import plataformas
 
 pastaRecursos = os.path.join(os.path.dirname(__file__), "..", "recursos")
