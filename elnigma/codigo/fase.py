@@ -14,7 +14,8 @@ from codigo.terreno_caatinga import Calango
 from codigo.sobrevivencia_caatinga import Sobrevivencia
 from codigo import audio
 from codigo import telas
-from codigo.pampa import agua, efeitos, perigos
+from codigo.pampa import agua, perigos
+from codigo import efeitos
 from codigo import plataformas
 
 pastaRecursos = os.path.join(os.path.dirname(__file__), "..", "recursos")
