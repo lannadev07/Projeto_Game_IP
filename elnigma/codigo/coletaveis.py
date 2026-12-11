@@ -3,7 +3,6 @@ import os
 import random
 import pygame
 
-#Caminhos baseados na localização deste arquivo (elnigma/codigo/coletaveis.py)
 PASTA = os.path.dirname(os.path.abspath(__file__))  # elnigma/codigo
 RAIZ = os.path.dirname(PASTA)                       # elnigma
 PASTA_RECURSOS = os.path.join(RAIZ, "recursos")     # elnigma/recursos
@@ -14,8 +13,12 @@ SOM_COLETA = os.path.join(PASTA_SONS, "coletar_brilho.wav")
 VOLUME_COLETA = 0.6
 
 #Imagens
+PASTA_CAATINGA_IMGS = os.path.join(
+    PASTA, "caatinga", "caatinga_imgs"
+)
+
 caminhoGarrafaCaatinga = os.path.join(
-    PASTA_RECURSOS, "coletaveis_img", "agua_caatinga.png"
+    PASTA_CAATINGA_IMGS, "agua_caatinga.png"
 )
 
 

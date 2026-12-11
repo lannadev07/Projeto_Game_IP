@@ -26,7 +26,7 @@ caminhoFundoCaatinga = os.path.join(pastaRecursos, "fundos", "caatinga_fundo.png
 
 caminhoChaoCaatinga = os.path.join(pastaRecursos, "terreno", "chao_fase_1.png")
 
-caminhoCacto = os.path.join(pastaRecursos, "obstaculos", "cacto_01.png")
+caminhoCacto = os.path.join(os.path.dirname(__file__), "caatinga", "caatinga_imgs", "cacto_01.png")
 
 
 pastaPampa = os.path.join(os.path.dirname(__file__), "pampa")
