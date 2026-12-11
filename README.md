@@ -204,5 +204,11 @@ Diversos conceitos fundamentais ensinados na disciplina de Introdução à Progr
 
 ## Galeria do Projeto
 
-*Adicione aqui os prints das fases: Caatinga, Pampa e Amazônia, a tela inicial e o chefe.*
+<img width="3072" height="1920" alt="Captura de tela de 2026-12-11 03-11-49" src="https://github.com/user-attachments/assets/b63ae396-d645-485e-95e5-c57238b9d284" />
+<img width="3072" height="1920" alt="Captura de tela de 2026-12-11 03-10-08" src="https://github.com/user-attachments/assets/4fba1005-7a55-45f1-8b3d-fc1a7ccee37b" />
+<img width="3072" height="1920" alt="Captura de tela de 2026-12-11 03-10-29" src="https://github.com/user-attachments/assets/aba0ce22-997d-4c40-82ac-1a0695c46f5f" />
+<img width="3072" height="1920" alt="Captura de tela de 2026-12-11 03-10-41" src="https://github.com/user-attachments/assets/8c5f363d-89db-47e5-9f9c-b8c8ab53bf4b" />
+<img width="3072" height="1920" alt="Captura de tela de 2026-12-11 03-10-53" src="https://github.com/user-attachments/assets/cdf0297f-cb0f-4114-8f14-59c35c0bd14a" />
+
+
 
