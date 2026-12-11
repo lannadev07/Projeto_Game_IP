@@ -1,6 +1,6 @@
 import pygame
 
-from codigo import telas
+from codigo.telas import interface as telas
 from codigo.configuracoes import alturaTela, larguraTela
 
 ICONE_ENERGIA = (

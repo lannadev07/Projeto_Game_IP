@@ -4,10 +4,10 @@ import random
 
 import pygame
 
-from codigo import telas
+from codigo.telas import interface as telas
 from codigo.configuracoes import alturaTela, controles, larguraTela
 
-pastaRecursos = os.path.join(os.path.dirname(__file__), "..", "recursos")
+pastaRecursos = os.path.join(os.path.dirname(__file__), "..", "..", "recursos")
 caminhoFundoTitulo = os.path.join(pastaRecursos, "fundos", "fundo_titulo.png")
 
 branco = (255, 255, 255)

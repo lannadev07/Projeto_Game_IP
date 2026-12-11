@@ -3,7 +3,7 @@ import random
 
 import pygame
 
-from codigo import telas
+from codigo.telas import interface as telas
 from codigo.coletaveis import Particula, TextoFlutuante
 from codigo.configuracoes import alturaTela, larguraTela
 

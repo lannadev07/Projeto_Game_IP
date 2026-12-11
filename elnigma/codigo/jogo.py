@@ -7,10 +7,10 @@ from codigo.configuracoes import alturaTela, controles, iniciarTelaCheia, largur
 from codigo.fase import FaseAmazonia, FaseCaatinga, FasePampa
 from codigo.inventario import Inventario
 from codigo.jogador import Jogador
+from codigo.telas.hud import Painel
+from codigo.telas.tela_inicial import TelaInicial
 from codigo.menu_dev import MenuDev
-from codigo.painel import Painel
 from codigo.introducao import executar_introducao
-from codigo.tela_inicial import TelaInicial
 from codigo import audio
 
 #ordem das fases(atuais)

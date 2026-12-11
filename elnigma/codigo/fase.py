@@ -13,7 +13,7 @@ from codigo.caatinga.efeitos_caatinga import CenarioCaatinga
 from codigo.caatinga.terreno_caatinga import Calango
 from codigo.caatinga.sobrevivencia_caatinga import Sobrevivencia
 from codigo import audio
-from codigo import telas
+from codigo.telas import interface as telas
 from codigo.pampa import perigos_pampa, agua_pampa
 from codigo.pampa import efeitos_pampa
 from codigo.pampa import plataformas_pampa
