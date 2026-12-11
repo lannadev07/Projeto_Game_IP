@@ -4,10 +4,10 @@ import random
 
 import pygame
 
-from codigo.boss_tupa import ChuvaBolasFogo, TupaAcu, desenharAvisoBoss
+from codigo.amazonia.boss_tupa import ChuvaBolasFogo, TupaAcu, desenharAvisoBoss
 from codigo.coletaveis import Agua, Alimento, AguaCaatinga, KitPrimeirosSocorros, Particula, TextoFlutuante
 from codigo.configuracoes import alturaTela, larguraTela, quadrosPorSegundo
-from codigo.efeitos_amazonia import AnimaisTerrestres, CenarioAnimado, EntidadesPerigo
+from codigo.amazonia.efeitos_amazonia import AnimaisTerrestres, CenarioAnimado, EntidadesPerigo
 from codigo.caatinga import terreno_caatinga
 from codigo.caatinga.efeitos_caatinga import CenarioCaatinga
 from codigo.caatinga.terreno_caatinga import Calango
