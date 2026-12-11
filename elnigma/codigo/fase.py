@@ -14,9 +14,9 @@ from codigo.terreno_caatinga import Calango
 from codigo.sobrevivencia_caatinga import Sobrevivencia
 from codigo import audio
 from codigo import telas
-from codigo.pampa import perigos
+from codigo.pampa import perigos_pampa
 from codigo import agua
-from codigo import efeitos
+from elnigma.codigo import efeitos_pampa
 from codigo import plataformas
 
 pastaRecursos = os.path.join(os.path.dirname(__file__), "..", "recursos")
@@ -1303,8 +1303,8 @@ class FasePampa:
         self.lago = agua.Agua()
         self.chuva = agua.Chuva(self.LARGURA, self.ALTURA)
         self.status = agua.Status()
-        self.perigos = perigos.Perigos(self.plataformas, self.LARGURA, self.LARGURA_FASE)
-        self.clima = efeitos.Clima(self.LARGURA, self.ALTURA)
+        self.perigos = perigos_pampa.Perigos(self.plataformas, self.LARGURA, self.LARGURA_FASE)
+        self.clima = efeitos_pampa.Clima(self.LARGURA, self.ALTURA)
 
         self.chao_fim = next(
             (p.rect.top for p in reversed(self.plataformas)
@@ -1426,7 +1426,7 @@ class FasePampa:
         deslocamento_x = dx
         if nadando:
             deslocamento_x *= agua.AGUA_FATOR_VEL
-            deslocamento_x += perigos.forca_correnteza(self.chuva.intensidade)
+            deslocamento_x += perigos_pampa.forca_correnteza(self.chuva.intensidade)
         deslocamento_x += self.resto_x
         passo_x = int(deslocamento_x)
         self.resto_x = deslocamento_x - passo_x
