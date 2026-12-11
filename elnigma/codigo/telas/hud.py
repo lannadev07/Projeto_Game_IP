@@ -169,17 +169,12 @@ class Painel:
                 ((60, 190, 240), (170, 230, 255), (30, 120, 180)),
                 "O2", (200, 235, 255), ms, alerta=o2 < telas.BAIXO,
             )
-        elif fogosApagados is not None:
+        elif fogosApagados is not None and fogosApagados < max(1, metaFogos):
             meta = max(1, metaFogos)
             progressoFogos = min(1.0, fogosApagados / meta)
-            completo = fogosApagados >= meta
-            rotuloFogos = "BOSS!" if completo else f"FOGOS {fogosApagados}/{meta}"
-            corRotulo = (255, 230, 90) if completo else (255, 215, 170)
-            coresFogos = (
-                ((70, 195, 95), (160, 240, 145), (35, 125, 55))
-                if completo else
-                ((235, 108, 36), (255, 188, 92), (162, 54, 16))
-            )
+            rotuloFogos = f"FOGOS {fogosApagados}/{meta}"
+            corRotulo = (255, 215, 170)
+            coresFogos = ((235, 108, 36), (255, 188, 92), (162, 54, 16))
             self._desenharLinhaBarra(
                 hud, 66, progressoFogos, ICONE_FOGO, PAL_FOGO,
                 coresFogos, rotuloFogos, corRotulo, ms,
