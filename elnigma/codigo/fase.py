@@ -14,7 +14,8 @@ from codigo.terreno_caatinga import Calango
 from codigo.sobrevivencia_caatinga import Sobrevivencia
 from codigo import audio
 from codigo import telas
-from codigo.pampa import agua, perigos
+from codigo.pampa import perigos
+from codigo import agua
 from codigo import efeitos
 from codigo import plataformas
 
@@ -27,6 +28,12 @@ caminhoFundoCaatinga = os.path.join(pastaRecursos, "fundos", "caatinga_fundo.png
 caminhoChaoCaatinga = os.path.join(pastaRecursos, "terreno", "chao_fase_1.png")
 
 caminhoCacto = os.path.join(pastaRecursos, "obstaculos", "cacto_01.png")
+
+
+pastaPampa = os.path.join(os.path.dirname(__file__), "pampa")
+
+pastaRecursos = os.path.join(os.path.dirname(os.path.dirname(__file__)), "recursos")
+caminhoFundoPampa = os.path.join(pastaRecursos, "fundos", "fundo_pampa.png")
 
 
 class FaseAmazonia:
@@ -1247,8 +1254,8 @@ def _criarPlataforma(largura, altura, escala):
     return superficie
 
 
-pastaPampa = os.path.join(os.path.dirname(__file__), "pampa")
-caminhoFundoPampa = os.path.join(pastaPampa, "fundo.png")
+pastaRecursos = os.path.join(os.path.dirname(os.path.dirname(__file__)), "recursos")
+caminhoFundoPampa = os.path.join(pastaRecursos, "fundos", "fundo_pampa.png")
 
 
 

@@ -12,7 +12,7 @@ PASTA = os.path.dirname(os.path.abspath(__file__))   # elnigma/codigo
 RAIZ = os.path.dirname(PASTA)                         # elnigma
 PASTA_RECURSOS = os.path.join(RAIZ, "recursos")       # elnigma/recursos
 
-FUNDO_PADRAO = os.path.join(PASTA, "fundo.png")
+FUNDO_PADRAO = os.path.join(PASTA_RECURSOS, "fundos", "fundo_pampa.png")
 
 # False = cenários desenhados pelo código (sem imagens)
 # True  = tenta usar as imagens de arquivo (fundo.png etc.)
