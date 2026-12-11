@@ -53,9 +53,11 @@ _GLIFOS = {
     ",": (".....", ".....", ".....", ".....", ".....", "..#..", ".#..."),
     "-": (".....", ".....", ".....", ".###.", ".....", ".....", "....."),
     "/": ("....#", "....#", "...#.", "..#..", ".#...", "#....", "#...."),
+    "|": ("..#..", "..#..", "..#..", "..#..", "..#..", "..#..", "..#.."),
 }
 _ACENTOS = {"Á": ("A", "agudo"), "À": ("A", "grave"), "Ã": ("A", "til"), "Â": ("A", "circ"),
             "É": ("E", "agudo"), "Ê": ("E", "circ"), "Í": ("I", "agudo"),
+            "Ñ": ("N", "til"),
             "Ó": ("O", "agudo"), "Õ": ("O", "til"), "Ô": ("O", "circ"),
             "Ú": ("U", "agudo"), "Ç": ("C", "cedilha")}
 # marcas: linhas 0-1 (acima) e 9-10 (abaixo); a letra ocupa as linhas 2 a 8
@@ -109,15 +111,21 @@ def _renderizar(texto, escala, cor, sombra, contorno):
     return surf
 
 
-def texto(tela, s, x, y, escala=2, cor=(255, 255, 255), sombra=(16, 14, 24), contorno=None, alinhar="esq"):
-    """Escreve `s` com a fonte pixel. (x, y) é o canto superior esquerdo do texto
-    (ou o centro/direita, conforme `alinhar`). Devolve a largura em pixels."""
+def renderizar_texto(s, escala=2, cor=(255, 255, 255), sombra=(16, 14, 24), contorno=None):
+    """Devolve uma superfície em cache com o texto renderizado na fonte pixel."""
     chave = (s, escala, cor, sombra, contorno)
     img = _cache_texto.get(chave)
     if img is None:
         if len(_cache_texto) > 300:
             _cache_texto.clear()
         img = _cache_texto[chave] = _renderizar(s, escala, cor, sombra, contorno)
+    return img
+
+
+def texto(tela, s, x, y, escala=2, cor=(255, 255, 255), sombra=(16, 14, 24), contorno=None, alinhar="esq"):
+    """Escreve `s` com a fonte pixel. (x, y) é o canto superior esquerdo do texto
+    (ou o centro/direita, conforme `alinhar`). Devolve a largura em pixels."""
+    img = renderizar_texto(s, escala, cor, sombra, contorno)
     larg = largura_texto(s, escala)
     if alinhar == "centro":
         x -= larg // 2
@@ -320,7 +328,7 @@ class TelaFinal:
 
     def _criar_painel(self, w, h):
         p = pygame.Surface((w, h), pygame.SRCALPHA)
-        p.fill((8, 8, 24, 214))
+        p.fill((8, 8, 24, 224))
         return p
 
     def iniciar(self, tipo, quadro, segundos):
@@ -330,7 +338,7 @@ class TelaFinal:
         self.confete = []
         self.fundo = quadro.copy()
         veu = pygame.Surface(quadro.get_size())
-        veu.fill((70, 0, 8) if tipo == "derrota" else (0, 24, 60))
+        veu.fill((70, 0, 8) if tipo == "derrota" else (0, 26, 18))
         veu.set_alpha(150)
         self.fundo.blit(veu, (0, 0))
 
@@ -353,8 +361,14 @@ class TelaFinal:
             self.confete = vivos
 
     def _moldura(self, tela, x, y, w, h, cor):
-        tela.fill((16, 14, 24), (x - 4, y - 4, w + 8, h + 8))
-        tela.fill(cor, (x - 2, y - 2, w + 4, h + 4))
+        tela.fill((16, 14, 24), (x - 4, y - 4, w + 8, 2))
+        tela.fill((16, 14, 24), (x - 4, y + h + 2, w + 8, 2))
+        tela.fill((16, 14, 24), (x - 4, y - 2, 2, h + 4))
+        tela.fill((16, 14, 24), (x + w + 2, y - 2, 2, h + 4))
+        tela.fill(cor, (x - 2, y - 2, w + 4, 2))
+        tela.fill(cor, (x - 2, y + h, w + 4, 2))
+        tela.fill(cor, (x - 2, y, 2, h))
+        tela.fill(cor, (x + w, y, 2, h))
         tela.blit(self.painel, (x, y))
 
     def desenhar(self, tela):

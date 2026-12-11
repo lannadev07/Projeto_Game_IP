@@ -31,27 +31,58 @@ O jogo se passa em um Brasil atingido por secas, chuvas torrenciais, queimadas e
 - **Pampa:** chuvas intensas, lago que sobe e desce, troncos que afundam e árvores caídas. O personagem precisa nadar e controlar o oxigênio.
 - **Amazônia:** árvores em chamas. O jogador apaga os focos com o cantil de água e enfrenta o chefe Tupã-Açu.
 
-## Instruções
+## Instruções e Passo a Passo para Instalar, Compilar e Executar
 
-### Como executar o jogo
+### Pré-requisitos
 
-É necessário ter Python instalado no computador. O projeto foi testado com Python 3.14 e pygame-ce.
+- **Python 3** instalado no computador (o projeto foi testado com Python 3.14).
+- **pip** (gerenciador de pacotes do Python).
 
-### Instalação das dependências
+### Passo 1: Acessar a pasta do projeto
 
-O jogo usa a biblioteca **pygame-ce**. No terminal, execute:
+```bash
+cd Projeto_Game_IP
+```
+
+### Passo 2: (Opcional, recomendado) Criar e ativar um ambiente virtual
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate        # No Linux/macOS
+# .venv\Scripts\activate         # No Windows (PowerShell/CMD)
+```
+
+### Passo 3: Instalar a biblioteca utilizada (`pygame-ce`)
+
+O jogo utiliza a biblioteca **pygame-ce** (Community Edition do Pygame). No terminal, execute:
 
 ```bash
 pip install pygame-ce
 ```
 
-### Executando o jogo
+*(Caso utilize o Pygame padrão em outro ambiente, o pacote equivalente é `pip install pygame`.)*
 
-Entre na pasta `elnigma` e execute o arquivo principal:
+### Passo 4: Verificar / compilar os arquivos Python (bytecode)
+
+Como Python é uma linguagem interpretada, a compilação para bytecode (`.pyc`) ocorre automaticamente na execução. Para validar previamente todos os arquivos do jogo sem erros de sintaxe e gerar o bytecode, execute:
+
+```bash
+python3 -m compileall elnigma
+```
+
+### Passo 5: Executar o jogo
+
+A partir da raiz do projeto:
+
+```bash
+python3 elnigma/principal.py
+```
+
+Ou entrando diretamente na pasta `elnigma`:
 
 ```bash
 cd elnigma
-python principal.py
+python3 principal.py
 ```
 
 A tela inicial abre com o botão **INICIAR** (ou Enter). Antes da primeira fase, uma introdução apresenta a história.
@@ -80,55 +111,96 @@ As teclas do jogo estão em `codigo/configuracoes.py`, onde podem ser alteradas.
 
 Se a vida chegar a zero, a fase recomeça.
 
-## Arquitetura do Projeto
+## Arquitetura do Projeto e Organização do Código
 
+O projeto **ElÑigma** foi estruturado de forma modular, separando o ponto de entrada, o gerenciador principal do jogo, as configurações globais, as mecânicas compartilhadas, as interfaces/telas e os módulos específicos de cada bioma (Caatinga, Pampa e Amazônia).
+
+```text
+Projeto_Game_IP/
+├── README.md
+└── elnigma/
+    ├── principal.py                  # Ponto de entrada da aplicação
+    ├── ferramentas/                  # Scripts auxiliares de geração de arte
+    │   ├── gerarFundo.py
+    │   └── gerarSprites.py
+    ├── recursos/                     # Assets visuais e sonoros (fundos, personagem, sons)
+    └── codigo/
+        ├── __init__.py
+        ├── configuracoes.py          # Resolução, física base, sprites e mapeamento de teclas
+        ├── jogo.py                   # Classe Jogo: loop principal, estados, transições e eventos
+        ├── jogador.py                # Classe Jogador: física, colisão, energia, dano e animação
+        ├── animacao.py               # Controle de quadros e passada de sprites
+        ├── audio.py                  # Síntese procedural de efeitos sonoros e música
+        ├── inventario.py             # Classe Inventario: contagem e consumo de coletáveis
+        ├── coletaveis.py             # Itens coletáveis, partículas e textos flutuantes
+        ├── introducao.py             # Sequência narrativa inicial com efeito máquina de escrever
+        ├── menu_dev.py               # Atalho superior de menu (Tutorial, Voltar ao Menu e Área Dev)
+        ├── fase.py                   # Orquestração das fases: FaseCaatinga, FasePampa e FaseAmazonia
+        ├── telas/
+        │   ├── interface.py          # Fonte pixel 5x7, barras, clima, meta e TelaFinal
+        │   ├── hud.py                # Classe Painel: HUD em jogo, tela de derrota e tela de vitória final
+        │   └── tela_inicial.py       # Classe TelaInicial: menu principal e janela de tutorial
+        ├── caatinga/                 # Efeitos, terreno/calangos e sobrevivência (hidratação/calor)
+        ├── pampa/                    # Água/chuva, efeitos de tempestade, perigos e plataformas móveis
+        └── amazonia/                 # Cenário animado, perigos e chefe final Tupã-Açu
 ```
-elnigma/
-│
-├── 📁 codigo/                       # Pacote com toda a lógica do jogo
-│   ├── __init__.py
-│   │
-│   ├── 🎮 Núcleo
-│   │   ├── jogo.py                  # Laço principal, troca de fases e menus
-│   │   ├── fase.py                  # Fases: Caatinga, Pampa e Amazônia
-│   │   ├── configuracoes.py         # Tamanho da tela, física e controles
-│   │   ├── animacao.py              # Sprites animados do personagem
-│   │   ├── audio.py                 # Efeitos sonoros e músicas
-│   │   └── efeitos.py               # Efeitos visuais gerais
-│   │
-│   ├── 👤 Personagem e status
-│   │   ├── jogador.py               # Movimento, pulo, nado e dano
-│   │   ├── inventario.py            # Itens coletados
-│   │   ├── sobrevivencia.py         # Hidratação da Caatinga
-│   │   └── painel.py                # HUD: coletáveis, vida, oxigênio e telas
-│   │
-│   ├── 🌊 Pampa
-│   │   ├── agua.py                  # Chuva, nível da água e oxigênio
-│   │   ├── plataformas.py           # Troncos, solo encharcado, pisos falsos e árvores
-│   │   └── perigos.py               # Perigos e obstáculos
-│   │
-│   ├── 🌵 Caatinga
-│   │   ├── terreno_caatinga.py      # Chão, plataformas e calangos
-│   │   └── efeitos_caatinga.py      # Cenário animado da Caatinga
-│   │
-│   ├── 🔥 Amazônia
-│   │   ├── efeitos_amazonia.py      # Cenário, animais e entidades da Amazônia
-│   │   └── boss_tupa.py             # Chefe Tupã-Açu e chuva de bolas de fogo
-│   │
-│   └── 🧩 Itens e menus
-│       ├── coletaveis.py            # Água, açaí e kits de primeiros socorros
-│       ├── tela_inicial.py          # Tela de título
-│       ├── introducao.py            # Sequência de abertura da história
-│       ├── menu_dev.py              # Menu para testar fases (ambiente de desenvolvimento)
-│       └── teste_coletaveis.py      # Teste isolado dos coletáveis
-│
-├── 📁 recursos/                     # Imagens, fundos, terrenos e obstáculos
-│   └── 📁 fundos/                   # Fundos de cada fase (ex.: fundo_pampa.png)
-│
-├── 📁 ferramentas/                  # Utilitários de desenvolvimento
-│
-└── principal.py                     # Ponto de entrada do jogo
-```
+
+### Funcionamento da Arquitetura
+
+1. **Inicialização e Loop Principal (`principal.py` e `codigo/jogo.py`):**
+   - `principal.py` instancia `Jogo()` e chama `executar()`.
+   - A classe `Jogo` centraliza o estado global (`"menu"` ou `"jogando"`), gerencia a janela em resolução lógica `960x540` com escalonamento dinâmico (`_atualizarAreaVisivel`), processa eventos (`_tratarEventos`), atualiza a lógica (`_atualizar`) e renderiza os elementos na ordem correta (`_desenhar`).
+2. **Padrão Polimórfico das Fases (`codigo/fase.py`):**
+   - As três fases (`FaseCaatinga`, `FasePampa` e `FaseAmazonia`) implementam uma interface comum com os métodos `atualizar(jogador)`, `desenhar(superficie, escala, deslocamento)`, `concluida(jogador)` e `irParaFim(jogador)`. Isso permite que `Jogo` avance da Caatinga para o Pampa e depois para a Amazônia usando a tupla `ordemFases = (FaseCaatinga, FasePampa, FaseAmazonia)` sem acoplamento rígido.
+3. **Separação por Bioma:**
+   - **Caatinga (`codigo/caatinga/`):** controla hidratação, dano por calor (`Sobrevivencia`), cactos e inimigos (`Calango`).
+   - **Pampa (`codigo/pampa/`):** controla ciclo de chuva (`Chuva`), elevação da água (`Agua`), oxigênio (`Status`), plataformas que afundam (`Plataforma` em `plataformas_pampa.py`), perigos aquáticos (`Perigos`) e tempestade/relâmpagos (`Clima`).
+   - **Amazônia (`codigo/amazonia/`):** controla focos de incêndio, animais/perigos e a batalha contra o chefe `TupaAcu` com chuva de bolas de fogo (`ChuvaBolasFogo`).
+4. **Camada de Interface e HUD (`codigo/telas/`):**
+   - `interface.py` implementa uma fonte pixel art própria (matrizes 5x7 em `_GLIFOS` e acentos em `_ACENTOS`), além da classe `TelaFinal` usada na conclusão das fases da Caatinga e do Pampa.
+   - `hud.py` implementa o `Painel` (inventário de coletáveis, barras de vida/energia/oxigênio/fogos, tela de morte e tela de vitória final).
+   - `tela_inicial.py` implementa o menu principal e a janela interativa de tutorial (reutilizada também pelo atalho de menu dentro das fases).
+
+## Ferramentas, Bibliotecas e Frameworks Utilizados
+
+| Recurso | Categoria | Justificativa de Uso |
+|---|---|---|
+| **Python 3** | Linguagem de programação | Linguagem adotada na disciplina de Introdução à Programação; oferece sintaxe clara, tipagem dinâmica, rápida prototipação e ótima legibilidade para trabalho em equipe. |
+| **Pygame (`pygame-ce`)** | Biblioteca multimídia / 2D | Principal biblioteca utilizada para desenvolvimento de jogos 2D em Python. Fornece gerenciamento de janela e eventos (`pygame.display`, `pygame.event`), superfícies e desenho (`pygame.Surface`, `pygame.draw`), detecção de colisões (`pygame.Rect`, `pygame.sprite`), controle de FPS (`pygame.time.Clock`) e áudio (`pygame.mixer`). |
+| **`math`** | Biblioteca padrão Python | Usada em cálculos trigonométricos (`math.sin`, `math.cos`, `math.tau`) para animações suaves, ondas da água (`agua_pampa.py`), flutuação de botões (`tela_inicial.py`), partículas e síntese de ondas sonoras (`audio.py`). |
+| **`random`** | Biblioteca padrão Python | Usada para geração pseudoaleatória de gotas de chuva e relâmpagos (`efeitos_pampa.py`), partículas e confetes (`introducao.py`, `interface.py`, `hud.py`), tremor de troncos (`plataformas_pampa.py`) e posicionamento procedural na Amazônia (`fase.py`). |
+| **`os` e `sys`** | Biblioteca padrão Python | Usados para construção de caminhos absolutos/portáveis até a pasta `recursos/` (`os.path.join`, `os.path.dirname`) e encerramento seguro da aplicação (`sys.exit`). |
+| **`array`, `functools` e `operator`** | Biblioteca padrão Python | Utilizados em `audio.py` para síntese procedural de áudio em buffers PCM (`array`), cache de resultados (`lru_cache`) e soma de canais/amostras (`add`). |
+| **Git e GitHub** | Controle de versão | Utilizados pela equipe para versionamento do código, integração das fases desenvolvidas paralelamente e histórico de alterações. |
+| **VS Code** | Editor / IDE | Ambiente utilizado para edição, organização de pastas, depuração e execução do projeto. |
+
+## Conceitos de Introdução à Programação Utilizados no Projeto
+
+Diversos conceitos fundamentais ensinados na disciplina de Introdução à Programação foram aplicados diretamente na construção do jogo:
+
+1. **Variáveis e Constantes:**
+   - Definição de parâmetros globais de física, resolução e controles em `elnigma/codigo/configuracoes.py` (`larguraTela`, `alturaTela`, `gravidade`, `velocidadeCorrida`, `velocidadePulo`), além de constantes de balanceamento como `TEMPO_TRONCO` e `TEMPO_ENCHARCADO` em `elnigma/codigo/pampa/plataformas_pampa.py`.
+2. **Tipos de Dados e Estruturas Compostas (Listas, Tuplas e Dicionários):**
+   - **Dicionários (`dict`):** mapeamento de teclas em `controles` (`configuracoes.py`), armazenamento de itens em `Inventario.itens` (`inventario.py`), tabela de glifos `_GLIFOS` e `_ACENTOS` (`telas/interface.py`), e cache de superfícies/imagens (`_cache_texto` em `interface.py`, `_luzes` em `efeitos_pampa.py`).
+   - **Listas (`list`):** gerenciamento dinâmico de plataformas (`criar_fase()` em `plataformas_pampa.py`), gotas de chuva, respingos, partículas e confetes (`efeitos_pampa.py`, `introducao.py`, `hud.py`).
+   - **Tuplas (`tuple`):** configurações imutáveis como cores RGB, `ordemFases` em `jogo.py`, `SLIDES` em `introducao.py` e `FASES` em `agua_pampa.py`.
+3. **Estruturas Condicionais (`if`, `elif`, `else`):**
+   - Controle de estados do jogo (`"menu"`, `"jogando"`, morte e vitória) em `Jogo._tratarEventos` e `Jogo._atualizar` (`jogo.py`).
+   - Lógica de colisão horizontal e vertical, física dentro e fora da água em `FasePampa.atualizar` (`fase.py`), e máquina de estados das plataformas (`"parada"`, `"afundando"`, `"sumida"`) em `Plataforma.atualizar` (`plataformas_pampa.py`).
+4. **Laços de Repetição (`for` e `while`):**
+   - **Laço `while`:** loop principal do jogo em `Jogo.executar()` (`jogo.py`) e loop de slides da narrativa em `executar_introducao()` (`introducao.py`).
+   - **Laço `for`:** iteração sobre eventos do Pygame, atualização e desenho de plataformas, inimigos, coletáveis, partículas e renderização pixel a pixel da fonte em `_pixels()` (`telas/interface.py`).
+5. **Funções e Modularização:**
+   - Separação de responsabilidades em funções reutilizáveis, como `criar_fase()` (`plataformas_pampa.py`), `_quebrar_linhas()` (`introducao.py`), `texto()` e `renderizar_texto()` (`telas/interface.py`), e `teclaPressionada()` (`configuracoes.py`).
+6. **Manipulação de Strings e Formatação (`f-strings`):**
+   - Quebra automática de linhas e efeito máquina de escrever em `introducao.py`.
+   - Formatação do cronômetro `MM:SS` nas telas de vitória (`f"TEMPO {segundos // 60:02d}:{segundos % 60:02d}"` em `telas/interface.py` e `telas/hud.py`) e contagem de fogos em `hud.py`.
+7. **Tratamento de Exceções (`try / except`):**
+   - Carregamento seguro de imagens e áudio em `introducao.py` (`_carregar_fundo`, `_tocar_musica`, `_carregar_som`), `tela_inicial.py` (`_carregarFundo`) e `fase.py`, evitando que a falta de um arquivo interrompa o jogo.
+8. **Programação Orientada a Objetos (Classes, Objetos, Encapsulamento, Herança e Polimorfismo):**
+   - **Classes e Objetos:** `Jogo`, `Jogador`, `Inventario`, `Plataforma`, `Clima`, `Chuva`, `Agua`, `TelaInicial`, `Painel`, `TelaFinal`, `MenuDev`, `FaseCaatinga`, `FasePampa` e `FaseAmazonia`.
+   - **Herança:** `Jogador` (`jogador.py`) e os itens coletáveis (`coletaveis.py`) herdam de `pygame.sprite.Sprite`.
+   - **Polimorfismo:** as classes `FaseCaatinga`, `FasePampa` e `FaseAmazonia` implementam os mesmos métodos principais (`atualizar`, `desenhar`, `concluida`, `irParaFim`), permitindo que `Jogo` as trate de maneira uniforme.
 
 ## Galeria do Projeto
 

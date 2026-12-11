@@ -5,6 +5,8 @@ import sys
 
 import pygame
 
+from codigo.telas import interface as telas
+
 # ---------------------------------------------------------------
 # CAMINHOS (absolutos: funcionam não importa de onde o jogo rode)
 # ---------------------------------------------------------------
@@ -95,12 +97,12 @@ class Particula:
         pygame.draw.circle(tela, cor, (int(self.x), int(self.y)), self.raio)
 
 
-def _quebrar_linhas(texto, fonte, largura_max):
+def _quebrar_linhas(texto, escala_fonte, largura_max):
     palavras = texto.split()
     linhas, atual = [], ""
     for palavra in palavras:
         teste = f"{atual} {palavra}".strip()
-        if fonte.size(teste)[0] <= largura_max:
+        if telas.largura_texto(teste, escala_fonte) <= largura_max:
             atual = teste
         else:
             linhas.append(atual)
@@ -343,10 +345,11 @@ def executar_introducao(tela, fundo_path=FUNDO_PADRAO):
     largura, altura = tela.get_size()
     tamanho_fundo = (largura + MARGEM_FUNDO * 2, altura + MARGEM_FUNDO * 2)
 
-    # Tamanhos maiores para boa leitura
-    fonte = _criar_fonte(32, negrito=True)
-    fonte_bioma = _criar_fonte(54, negrito=True)
-    fonte_dica = _criar_fonte(18, negrito=True)
+    # Fonte pixel padronizada com o menu, aumentada proporcionalmente à tela
+    fator = max(1.0, min(largura / 960, altura / 540))
+    escala_texto = max(3, round(3 * fator))
+    escala_bioma = max(5, round(5 * fator))
+    escala_dica = max(2, round(1.8 * fator))
 
     # cenários desenhados pelo código (gerados uma vez, antes de começar)
     fundo_padrao = _gerar_fundo(None, tamanho_fundo)
@@ -364,8 +367,8 @@ def executar_introducao(tela, fundo_path=FUNDO_PADRAO):
     escurecer.fill((0, 0, 0))
     escurecer.set_alpha(ESCURECIMENTO)
 
-    dica = _renderizar_pixel_arcade(
-        fonte_dica, "ESPAÇO para continuar  |  ESC para pular", (220, 220, 220), (30, 30, 40), deslocamento=2
+    dica = telas.renderizar_texto(
+        "ESPAÇO para continuar  |  ESC para pular", escala_dica, (220, 220, 220), (30, 30, 40)
     )
 
     particulas = [Particula(largura, altura) for _ in range(QTD_PARTICULAS)]
@@ -381,15 +384,15 @@ def executar_introducao(tela, fundo_path=FUNDO_PADRAO):
             cor_bioma = CORES_BIOMA.get(bioma, COR_PADRAO)
             tremer = bioma in BIOMAS_COM_TREMOR
 
-            linhas = _quebrar_linhas(texto, fonte, largura - 140)
+            linhas = _quebrar_linhas(texto, escala_texto, largura - 140)
             total_letras = sum(len(l) for l in linhas)
 
             titulo = None
             if bioma:
                 cor_sombra_titulo = (195, 75, 15) if bioma == "CAATINGA" else _escurecer_cor(cor_bioma, 0.45)
-                titulo = _renderizar_pixel_arcade(
-                    fonte_bioma, bioma, cor_bioma, cor_sombra_titulo, deslocamento=5
-                )
+                titulo = telas.renderizar_texto(
+                    bioma, escala_bioma, cor_bioma, cor_sombra_titulo
+                ).copy()
 
             alpha = 0
             estado = "entrada"  # entrada -> espera -> saida
@@ -452,17 +455,18 @@ def executar_introducao(tela, fundo_path=FUNDO_PADRAO):
                     p.atualizar()
                     p.desenhar(tela, cor_bioma)
 
-                espaco_linha = 52
+                espaco_linha = round(14 * escala_texto)
                 altura_texto = len(linhas) * espaco_linha
-                y = altura // 2 - altura_texto // 2
+                y = altura // 2 - altura_texto // 2 + (round(30 * fator) if titulo else 0)
 
                 if titulo:
                     titulo.set_alpha(alpha)
-                    tela.blit(titulo, (largura // 2 - titulo.get_width() // 2, y - 95))
-                    linha_deco = pygame.Surface((titulo.get_width() + 40, 4))
+                    titulo_y = y - titulo.get_height() - round(24 * fator)
+                    tela.blit(titulo, (largura // 2 - titulo.get_width() // 2, titulo_y))
+                    linha_deco = pygame.Surface((titulo.get_width() + 40, max(4, round(4 * fator))))
                     linha_deco.fill(cor_bioma)
                     linha_deco.set_alpha(alpha)
-                    tela.blit(linha_deco, (largura // 2 - linha_deco.get_width() // 2, y - 30))
+                    tela.blit(linha_deco, (largura // 2 - linha_deco.get_width() // 2, y - round(18 * fator)))
 
                 # máquina de escrever: texto BRANCO com sombra escura
                 restante = letras
@@ -471,14 +475,14 @@ def executar_introducao(tela, fundo_path=FUNDO_PADRAO):
                     restante -= len(linha_txt)
                     if not parte:
                         continue
-                    s = _renderizar_pixel_arcade(
-                        fonte, parte, (255, 255, 255), (40, 55, 85), deslocamento=3
-                    )
+                    s = telas.renderizar_texto(
+                        parte, escala_texto, (255, 255, 255), (40, 55, 85)
+                    ).copy()
                     s.set_alpha(alpha)
-                    x = largura // 2 - fonte.size(linha_txt)[0] // 2
+                    x = largura // 2 - telas.largura_texto(linha_txt, escala_texto) // 2
                     tela.blit(s, (x, y + i * espaco_linha))
 
-                tela.blit(dica, (largura // 2 - dica.get_width() // 2, altura - 45))
+                tela.blit(dica, (largura // 2 - dica.get_width() // 2, altura - dica.get_height() - round(16 * fator)))
 
                 pygame.display.flip()
                 relogio.tick(60)

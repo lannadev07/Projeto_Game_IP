@@ -12,17 +12,23 @@ FASES_DEV = (
 
 
 class MenuDev:
-    """Mini menu no canto superior direito para desenvolvedores pularem de fase
-    mediante senha."""
+    """Atalho de menu no canto superior direito durante as fases (Tutorial,
+    Voltar ao Menu e Área de Desenvolvedor)."""
 
     def __init__(self):
         self.aberto = False
+        self.modo = "atalhos"  # "atalhos" ou "dev"
         self.autenticado = False
         self.senhaDigitada = ""
         self.erro = False
 
         # Coordenadas no espaço lógico do jogo (960x540)
-        self.rectBotao = pygame.Rect(larguraTela - 86, 10, 76, 28)
+        self.rectBotao = pygame.Rect(larguraTela - 96, 10, 86, 28)
+        self.rectPainelAtalhos = pygame.Rect(larguraTela - 220, 44, 210, 128)
+        self.rectBotaoTutorial = pygame.Rect(larguraTela - 206, 56, 182, 30)
+        self.rectBotaoVoltarMenu = pygame.Rect(larguraTela - 206, 93, 182, 30)
+        self.rectBotaoDev = pygame.Rect(larguraTela - 206, 130, 182, 30)
+
         self.rectPainelSenha = pygame.Rect(larguraTela - 230, 44, 220, 128)
         self.rectCampoSenha = pygame.Rect(larguraTela - 216, 74, 192, 28)
         self.rectBotaoEntrar = pygame.Rect(larguraTela - 216, 110, 192, 28)
@@ -76,11 +82,31 @@ class MenuDev:
             x, y = self._paraCoordenadasDoJogo(evento.pos, escala, deslocamento)
             if self.rectBotao.collidepoint(x, y):
                 self.aberto = not self.aberto
+                self.modo = "atalhos"
                 self.erro = False
                 return "consumido"
 
             if not self.aberto:
                 return None
+
+            if self.modo == "atalhos":
+                if self.rectBotaoTutorial.collidepoint(x, y):
+                    self.aberto = False
+                    return "tutorial"
+                if self.rectBotaoVoltarMenu.collidepoint(x, y):
+                    self.aberto = False
+                    return "voltar_menu"
+                if self.rectBotaoDev.collidepoint(x, y):
+                    self.modo = "dev"
+                    self.erro = False
+                    return "consumido"
+                if self.rectPainelAtalhos.collidepoint(x, y):
+                    return "consumido"
+                self.aberto = False
+                return "consumido"
+
+            if self.modo == "atalhos":
+                return "consumido"
 
             if not self.autenticado:
                 if self.rectBotaoEntrar.collidepoint(x, y):
@@ -111,6 +137,9 @@ class MenuDev:
             if evento.key == pygame.K_ESCAPE:
                 self.aberto = False
                 self.erro = False
+                return "consumido"
+
+            if self.modo == "atalhos":
                 return "consumido"
 
             if not self.autenticado:
@@ -161,7 +190,7 @@ class MenuDev:
         pygame.draw.rect(superficie, corBordaBotao, botaoPx, width=max(1, round(2 * escala)),
                          border_radius=max(3, round(6 * escala)))
 
-        rotuloBotao = "DEV"
+        rotuloBotao = "MENU"
         textoBotao = self._fonteTitulo.render(rotuloBotao, True, (255, 235, 160))
         rectTexto = textoBotao.get_rect(center=(botaoPx.centerx - round(7 * escala), botaoPx.centery))
         superficie.blit(textoBotao, rectTexto)
@@ -179,10 +208,32 @@ class MenuDev:
         if not self.aberto:
             return
 
-        if not self.autenticado:
+        if self.modo == "atalhos":
+            self._desenharPainelAtalhos(superficie, escala, ret, mouse)
+        elif not self.autenticado:
             self._desenharPainelSenha(superficie, escala, ret, mouse)
         else:
             self._desenharPainelFases(superficie, escala, ret, mouse)
+
+    def _desenharPainelAtalhos(self, superficie, escala, ret, mouse):
+        painelPx = ret(self.rectPainelAtalhos)
+        self._desenharPainelBase(superficie, escala, painelPx)
+
+        opcoes = (
+            (self.rectBotaoTutorial, "Tutorial", (44, 86, 136), (68, 122, 186), (125, 185, 225)),
+            (self.rectBotaoVoltarMenu, "Voltar ao Menu", (132, 74, 38), (168, 96, 48), (195, 136, 72)),
+            (self.rectBotaoDev, "Área Dev", (58, 86, 42), (85, 130, 58), (130, 185, 95)),
+        )
+        for rect, rotulo, corBase, corHover, corBordaBase in opcoes:
+            btnPx = ret(rect)
+            hover = rect.collidepoint(mouse)
+            corFundo = corHover if hover else corBase
+            corBorda = (255, 220, 90) if hover else corBordaBase
+            pygame.draw.rect(superficie, corFundo, btnPx, border_radius=max(2, round(5 * escala)))
+            pygame.draw.rect(superficie, corBorda, btnPx, width=max(1, round(1 * escala)),
+                             border_radius=max(2, round(5 * escala)))
+            texto = self._fonteTitulo.render(rotulo, True, (255, 255, 255))
+            superficie.blit(texto, texto.get_rect(center=btnPx.center))
 
     def _desenharPainelBase(self, superficie, escala, rectPx):
         fundo = pygame.Surface((rectPx.w, rectPx.h), pygame.SRCALPHA)

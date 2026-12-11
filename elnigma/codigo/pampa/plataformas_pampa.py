@@ -6,8 +6,8 @@ from codigo.pampa import terreno_pampa   # visual em pixel art (estilo Amazônia
 #Plataformas do Pampa: troncos, solo encharcado, pisos falsos, árvores caídas
 
 #Tempos
-TEMPO_TRONCO = 90        #Tronco afunda se o jogador ficar parado 1,5 s
-TEMPO_ENCHARCADO = 20    #Solo encharcado começa a afundar 0,3 s depois de pisar
+TEMPO_TRONCO = 60        #Tronco afunda se o jogador ficar parado 1 s
+TEMPO_ENCHARCADO = 120   #Solo encharcado começa a afundar 2 s depois de pisar
 TEMPO_AFUNDANDO = 60     #Quanto tempo a plataforma leva afundando
 VEL_AFUNDAR = 2          #Pixels por frame
 TEMPO_VOLTAR = 180       #Após sumir, retorna em 3 s
@@ -102,18 +102,17 @@ def criar_fase():
     """Devolve a lista de plataformas da fase (x, y, largura, altura, tipo)."""
     return [
         #Chão para treino
-        Plataforma(0, 400, 900, 50),
+        Plataforma(0, 400, 820, 50),
         Plataforma(400, 320, 150, 20),
         Plataforma(700, 250, 150, 20),
 
         #Buraco com troncos que podem afundar
-        Plataforma(930, 400, 70, 18, "tronco"),
-        Plataforma(1030, 400, 70, 18, "tronco"),
+        Plataforma(860, 400, 70, 18, "tronco"),
+        Plataforma(980, 400, 70, 18, "tronco"),
 
         #Obstáculos de árvores
         Plataforma(1100, 400, 600, 50),
         Plataforma(1230, 320, 100, 20),              #Passar por cima
-        Plataforma(1340, 320, 50, 20, "falso"),      #Piso falso: engana o jogador
         Plataforma(1400, 230, 60, 170, "arvore"),
 
         #Solo encharcado

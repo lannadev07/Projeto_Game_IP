@@ -85,6 +85,8 @@ class Jogo:
         self.estado = "menu"
         self.morto = False
         self.vitoria = False
+        self.menuDev.aberto = False
+        self.telaInicial.tutorialAberto = False
         self._atualizarMouse()
 
     def _rectBotaoTentarNovamente(self):
@@ -108,7 +110,7 @@ class Jogo:
             self.fase.boss.vida = 0.0
             self.fase.boss.derrotado = True
         self.vitoria = True
-        self.painel.reiniciarVitoria()
+        self.painel.reiniciarVitoria(round(getattr(self.fase, "_tempo", 0)))
         self._atualizarMouse()
 
     # janela
@@ -159,15 +161,23 @@ class Jogo:
             elif evento.type == pygame.KEYDOWN and evento.key in controles["telaCheia"]:
                 self.alternarTelaCheia()
             else:
-                acaoDev = self.menuDev.tratarEvento(evento, self.escala, self.deslocamento)
-                if acaoDev is not None:
-                    self._atualizarMouse()
-                    if acaoDev == "boss_vitoria":
-                        self._irParaSucessoBoss()
-                    elif isinstance(acaoDev, tuple) and acaoDev[0] == "fase":
-                        irParaFim = acaoDev[2] if len(acaoDev) > 2 else False
-                        self._pularParaFase(acaoDev[1], irParaFim=irParaFim)
-                    continue
+                if self.estado != "menu":
+                    if self.telaInicial.tutorialAberto:
+                        self.telaInicial.tratarEvento(evento, self.escala, self.deslocamento)
+                        continue
+                    acaoDev = self.menuDev.tratarEvento(evento, self.escala, self.deslocamento)
+                    if acaoDev is not None:
+                        self._atualizarMouse()
+                        if acaoDev == "tutorial":
+                            self.telaInicial.tutorialAberto = True
+                        elif acaoDev == "voltar_menu":
+                            self._voltarAoMenu()
+                        elif acaoDev == "boss_vitoria":
+                            self._irParaSucessoBoss()
+                        elif isinstance(acaoDev, tuple) and acaoDev[0] == "fase":
+                            irParaFim = acaoDev[2] if len(acaoDev) > 2 else False
+                            self._pularParaFase(acaoDev[1], irParaFim=irParaFim)
+                        continue
 
                 if evento.type == pygame.MOUSEBUTTONDOWN and evento.button == 1:
                     if self.morto and self._rectBotaoTentarNovamente().collidepoint(evento.pos):
@@ -181,6 +191,9 @@ class Jogo:
                             self._voltarAoMenu()
                 elif evento.type == pygame.KEYDOWN:
                     if evento.key in controles["sair"]:
+                        if self.estado == "menu" and self.telaInicial.tutorialAberto:
+                            self.telaInicial.tutorialAberto = False
+                            continue
                         self.rodando = False
                     elif self.morto:
                         if evento.key in controles["confirmar"]:
@@ -214,7 +227,7 @@ class Jogo:
                     self._iniciarFase(0)
 
     def _atualizar(self):
-        if self.estado != "jogando" or self.morto or self.vitoria or self.menuDev.aberto:
+        if self.estado != "jogando" or self.morto or self.vitoria or self.menuDev.aberto or self.telaInicial.tutorialAberto:
             return
         if not isinstance(self.fase, FasePampa):
             self.jogador.lerTeclas(pygame.key.get_pressed())
@@ -228,7 +241,7 @@ class Jogo:
         if self.fase.concluida(self.jogador):
             if self.indiceFase == len(ordemFases) - 1:
                 self.vitoria = True
-                self.painel.reiniciarVitoria()
+                self.painel.reiniciarVitoria(round(getattr(self.fase, "_tempo", 0)))
                 self._atualizarMouse()
                 return
             self._proximaFase()
@@ -245,7 +258,7 @@ class Jogo:
 
             #desenha direto no tamanho final pra nao ficar borrado
             self.fase.desenhar(self.tela, self.escala, self.deslocamento)
-            if not isinstance(self.fase, FasePampa):
+            if not isinstance(self.fase, FasePampa) and getattr(self.fase, "estado", "jogando") != "fim":
                 self.jogador.desenhar(self.tela, self.escala, deslocamentoMundo)
             self.painel.desenhar(
                 self.tela, self.escala, self.deslocamento, self.jogador,
@@ -258,6 +271,8 @@ class Jogo:
                 self.painel.desenharMorte(self.tela, self.escala, self.deslocamento)
             elif self.vitoria:
                 self.painel.desenharVitoria(self.tela, self.escala, self.deslocamento)
-        self.menuDev.desenhar(self.tela, self.escala, self.deslocamento)
+            if self.telaInicial.tutorialAberto:
+                self.telaInicial.desenharTutorial(self.tela, self.escala, self.deslocamento)
+            self.menuDev.desenhar(self.tela, self.escala, self.deslocamento)
         self.tela.set_clip(None)
         pygame.display.flip()

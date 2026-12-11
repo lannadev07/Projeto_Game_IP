@@ -795,7 +795,7 @@ class FaseCaatinga:
     alturaChao = 500
     danoCacto = 15
     posicaoPorta = (5060, 436, 50, 64)
-    usaEnergia = False
+    usaEnergia = True
 
     # tipo: (largura da imagem, altura da imagem, (largura, altura) da hitbox)
     tiposCacto = {

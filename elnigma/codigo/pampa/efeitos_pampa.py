@@ -18,8 +18,8 @@ SOLO_MAX = 398             # y onde as gotas batem quando a água está baixa
 LIMIAR_TEMPESTADE = 0.45   # intensidade a partir da qual a tela começa a escurecer
 
 # Escuridão da tempestade
-ESCURO_ALPHA = 218         # opacidade nas bordas na tempestade total
-RAIOS_LUZ = [170, 195, 225, 260, 300, 345, 395, 440]   # raios de visão pré-calculados
+ESCURO_ALPHA = 120         # opacidade nas bordas na tempestade total (sem esconder o cenário)
+RAIOS_LUZ = [220, 250, 285, 320, 360, 405, 450, 500]   # raios de visão pré-calculados
 ANEIS_LUZ = 22             # faixas do degradê (aspecto pixel art)
 
 # Relâmpagos (só na tempestade forte)
@@ -152,10 +152,10 @@ class Clima:
         """Tom acinzentado do céu, gotas inclinadas e respingos na água."""
         intensidade = self.intensidade
         if intensidade > 0.03:
-            if self._tinta is None:
-                self._tinta = pygame.Surface(tela.get_size())
-                self._tinta.fill((70, 90, 125))
-            self._tinta.set_alpha(int(58 * min(1.0, intensidade / 0.5)))
+            if self._tinta is None or self._tinta.get_size() != tela.get_size():
+                self._tinta = pygame.Surface(tela.get_size(), pygame.SRCALPHA)
+            alfa = int(24 * min(1.0, intensidade / 0.5))
+            self._tinta.fill((70, 90, 125, alfa))
             tela.blit(self._tinta, (0, 0))
 
         vento = self.vento

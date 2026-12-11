@@ -41,15 +41,9 @@ class Painel:
         self.inventario = inventario
         self.tiposColetaveis = tiposColetaveis
         self._escala = None
-        self.fonte = None
-        self.fonteContagem = None
-        self.fonteTitulo = None
-        self.fonteBarra = None
-        self.fonteMorte = None
-        self.fonteBotao = None
         self._iconesOriginais = {tipo: tipo(0, 0).imagem for tipo in tiposColetaveis}
-        self._iconesEscalados = {}
-        self._painelFundo = None
+        self._painelFundo = self._criarPainelColetaveis()
+        self._hudColetaveis = self._painelFundo.copy()
         self._hudStatus = pygame.Surface((380, 108), pygame.SRCALPHA)
         self._telaMorte = pygame.Surface((800, 450), pygame.SRCALPHA)
         self._linhasMorte = pygame.Surface((800, 450), pygame.SRCALPHA)
@@ -57,79 +51,75 @@ class Painel:
             self._linhasMorte.fill((0, 0, 0, 46), (0, y, 800, 2))
         self._frameMorte = 0
         self._frameVitoria = 0
+        self._segundosVitoria = 0
         self._confetes = []
 
     # botões da tela de vitória (coordenadas do jogo 960x540)
     botaoJogarNovamente = pygame.Rect(220, 316, 240, 52)
     botaoVoltarMenu = pygame.Rect(500, 316, 240, 52)
 
-    def _criarMoldura(self, larguraPx, alturaPx, escala):
-        painel = pygame.Surface((larguraPx, alturaPx), pygame.SRCALPHA)
-        b = max(2, round(3 * escala))
-        painel.fill((24, 15, 10, 240))
-        pygame.draw.rect(painel, (112, 68, 36, 240), (b, b, larguraPx - 2 * b, alturaPx - 2 * b))
-        pygame.draw.rect(painel, (156, 102, 56, 240), (b, b, larguraPx - 2 * b, max(1, round(2 * escala))))
-        pygame.draw.rect(painel, (22, 18, 16, 205), (b * 2, b * 2, larguraPx - 4 * b, alturaPx - 4 * b))
+    def _criarPainelColetaveis(self):
+        largura = 178
+        altura = 34 + 30 * len(self.tiposColetaveis) + 4
+        painel = pygame.Surface((largura, altura), pygame.SRCALPHA)
 
-        tamCanto = max(3, round(6 * escala))
-        for cx in (b, larguraPx - b - tamCanto):
-            pygame.draw.rect(painel, (47, 168, 79, 255), (cx, b, tamCanto, tamCanto))
-            pygame.draw.rect(painel, (140, 224, 99, 255), (cx, b, max(2, tamCanto // 2), max(2, tamCanto // 2)))
+        # Moldura pixel art no mesmo padrão das barras de status e telas finais
+        painel.fill((16, 14, 24, 245), (0, 0, largura, altura))
+        painel.fill((24, 24, 42, 228), (2, 2, largura - 4, altura - 4))
+        painel.fill((112, 112, 134, 235), (2, 2, largura - 4, 1))
+        painel.fill((112, 112, 134, 235), (2, 2, 1, altura - 4))
+
+        # Cabeçalho
+        painel.fill((38, 36, 56, 240), (3, 3, largura - 6, 24))
+        painel.fill((16, 14, 24, 245), (2, 27, largura - 4, 2))
+        painel.fill((82, 82, 108, 220), (3, 29, largura - 6, 1))
+        telas.texto(painel, "COLETÁVEIS", largura // 2, 7, 2,
+                    (255, 220, 110), sombra=(16, 14, 24), alinhar="centro")
+
+        # Caixas com a imagem real e rótulo de cada coletável
+        for indice, tipo in enumerate(self.tiposColetaveis):
+            y = 34 + indice * 30
+            painel.fill((16, 14, 24, 255), (8, y, 26, 26))
+            painel.fill((52, 50, 70, 255), (10, y + 2, 22, 22))
+            painel.fill((78, 76, 102, 255), (10, y + 2, 22, 1))
+            painel.fill((78, 76, 102, 255), (10, y + 2, 1, 22))
+
+            icone = pygame.transform.scale(self._iconesOriginais[tipo], (20, 20))
+            painel.blit(icone, (11, y + 3))
+            telas.texto(painel, tipo.rotulo, 40, y + 5, 2, (230, 234, 246), sombra=(16, 14, 24))
+
         return painel
-
-    def _criarRecursos(self, escala):
-        if escala == self._escala:
-            return
-        self._escala = escala
-        self.fonte = pygame.font.Font(None, max(12, round(22 * escala)))
-        self.fonteContagem = pygame.font.Font(None, max(14, round(24 * escala)))
-        self.fonteTitulo = pygame.font.Font(None, max(14, round(23 * escala)))
-        self.fonteBarra = pygame.font.Font(None, max(12, round(18 * escala)))
-        self.fonteMorte = pygame.font.Font(None, max(20, round(56 * escala)))
-        self.fonteBotao = pygame.font.Font(None, max(14, round(34 * escala)))
-
-        tamanhoIcone = max(8, round(22 * escala))
-        self._iconesEscalados = {
-            tipo: pygame.transform.scale(img, (tamanhoIcone, tamanhoIcone))
-            for tipo, img in self._iconesOriginais.items()
-        }
-
-        largura = round(176 * escala)
-        altura = round((44 + 32 * len(self.tiposColetaveis)) * escala)
-        painel = self._criarMoldura(largura, altura, escala)
-
-        yDiv = round(34 * escala)
-        pygame.draw.line(painel, (86, 140, 68, 200), (round(12 * escala), yDiv),
-                         (largura - round(12 * escala), yDiv), max(1, round(2 * escala)))
-
-        self._painelFundo = painel
 
     def desenhar(self, superficie, escala=1.0, deslocamento=(0, 0), jogador=None,
                  sobrevivencia=None, oxigenio=None, fogosApagados=None, metaFogos=15):
         """Desenha no tamanho real da tela para manter texto, barras e ícones nítidos."""
-        self._criarRecursos(escala)
         deslocamentoX, deslocamentoY = deslocamento
 
         def ponto(x, y):
             return (deslocamentoX + round(x * escala), deslocamentoY + round(y * escala))
 
-        superficie.blit(self._painelFundo, ponto(10, 10))
-
-        sombraTitulo = self.fonteTitulo.render("COLETÁVEIS", True, (18, 12, 8))
-        titulo = self.fonteTitulo.render("COLETÁVEIS", True, (255, 220, 120))
-        superficie.blit(sombraTitulo, ponto(25, 21))
-        superficie.blit(titulo, ponto(24, 20))
-
-        alturaLinha = 32
-        for indice, tipo in enumerate(self.tiposColetaveis):
-            y = 50 + indice * alturaLinha
-            pygame.draw.circle(superficie, tipo.cor, ponto(30, y + 8), round(8 * escala))
-            texto = f"{tipo.rotulo}: {self.inventario.contar(tipo.tipo)}"
-            superficie.blit(self.fonte.render(texto, True, (255, 255, 255)), ponto(46, y))
+        self._desenharColetaveis(superficie, escala, ponto)
 
         if jogador is not None:
             self._desenharStatus(superficie, escala, ponto, jogador, sobrevivencia, oxigenio,
                                  fogosApagados, metaFogos)
+
+    def _desenharColetaveis(self, superficie, escala, ponto):
+        painel = self._hudColetaveis
+        painel.fill((0, 0, 0, 0))
+        painel.blit(self._painelFundo, (0, 0))
+
+        largura = painel.get_width()
+        for indice, tipo in enumerate(self.tiposColetaveis):
+            y = 34 + indice * 30
+            qtd = self.inventario.contar(tipo.tipo)
+            corContagem = (255, 224, 110) if qtd > 0 else (155, 160, 180)
+            telas.texto(painel, str(qtd), largura - 12, y + 5, 2,
+                        corContagem, sombra=(16, 14, 24), alinhar="dir")
+
+        largPx = round(largura * escala)
+        altPx = round(painel.get_height() * escala)
+        superficie.blit(pygame.transform.scale(painel, (largPx, altPx)), ponto(10, 10))
 
     def _desenharLinhaBarra(self, hud, y, fracao, icone, paleta, cores, rotulo, corRotulo, ms, alerta=False, piscarHit=False):
         telas._caixa_icone(hud, 2, y, icone, paleta, alerta, ms)
@@ -165,7 +155,7 @@ class Painel:
 
         if sobrevivencia is not None:
             hidr = sobrevivencia.hidratacao / 100.0
-            rotuloHidr = "SAIDA!" if sobrevivencia.hidratado else "HIDR."
+            rotuloHidr = "SAIDA!" if sobrevivencia.hidratado else "ÁGUA"
             corHidr = (255, 230, 90) if sobrevivencia.hidratado else (190, 225, 255)
             self._desenharLinhaBarra(
                 hud, 66, hidr, telas.ICONE_BOLHA, telas.PAL_BOLHA,
@@ -206,6 +196,7 @@ class Painel:
     def reiniciarMorte(self):
         self._frameMorte = 0
         self._frameVitoria = 0
+        self._segundosVitoria = 0
         self._confetes = []
 
     # botões da tela de vitória (coordenadas do jogo 960x540)
@@ -251,8 +242,9 @@ class Painel:
         tamanhoFinal = (round(larguraTela * escala), round(alturaTela * escala))
         superficie.blit(pygame.transform.scale(telaMorte, tamanhoFinal), deslocamento)
 
-    def reiniciarVitoria(self):
+    def reiniciarVitoria(self, segundos=0):
         self._frameVitoria = 0
+        self._segundosVitoria = max(0, int(segundos))
         self._confetes = []
 
     def retangulosBotoesVitoria(self, escala, deslocamento):
@@ -299,10 +291,12 @@ class Painel:
 
         balanco = round(math.sin(t * 0.08) * 2) * 2
         corTitulo = telas.CORES_VITORIA[(t // 10) % len(telas.CORES_VITORIA)]
-        telas.texto(telaVit, "PARABÉNS!", cx, py + 24 + balanco, 5,
+        telas.texto(telaVit, "PARABÉNS!", cx, py + 18 + balanco, 5,
                     corTitulo, (120, 60, 0), (40, 20, 0), "centro")
-        telas.texto(telaVit, "VOCÊ DERROTOU O TUPÃ-AÇU!", cx, py + 94, 3,
+        telas.texto(telaVit, "VOCÊ DERROTOU O TUPÃ-AÇU!", cx, py + 82, 3,
                     (255, 255, 255), alinhar="centro")
+        tempo = f"TEMPO {self._segundosVitoria // 60:02d}:{self._segundosVitoria % 60:02d}"
+        telas.texto(telaVit, tempo, cx, py + 122, 3, (140, 230, 255), alinhar="centro")
 
         # Botões em coordenadas 800x450 alinhados com botaoJogarNovamente / botaoVoltarMenu
         rectJogar, rectMenu = self.retangulosBotoesVitoria(escala, deslocamento)
